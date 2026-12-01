@@ -2,83 +2,80 @@
 
 Base: especificación de la Entrega 1 (9/11/2026). Este plan traduce esa especificación en un MVP desplegable.
 
+## 0. Decisiones tomadas (1/12/2026)
+
+| Tema | Decisión | Consecuencia |
+|---|---|---|
+| Plazo | Entrega el **8/12/2026**; 1–2 h/día (~10–14 h) | Alcance recortado al núcleo + integración simplificada |
+| LLM | **OpenAI** (GPT-5.4 mini + embeddings) | Clave protegida según la sección 6 |
+| Frontend | **Streamlit** | Monolito Python; ver ADR 0001 |
+| Prueba UX | Un compañero de trabajo | Guion de tareas en la fase del día 6 |
+| Fuentes | Inventario por agente `investigador-fuentes` | `docs/fuentes/inventario.md` |
+
 ## 1. Alcance del MVP
 
 | Nivel | Caso | Contenido |
 |---|---|---|
-| Núcleo (obligatorio) | UC-02 | Consulta técnico-comercial con RAG, citas verificadas y login con roles |
-| Diferencial (obligatorio) | UC-01 | Evaluación de integración: extracción de parámetros + `compat_engine` + HITL |
-| Si sobra tiempo | UC-03 / externo | Matriz de pliegos (fan-out `Send`), investigador externo (GitHub, Mouser) |
-
-Fuera de alcance: control de robots, compras, ERP y portal para clientes (igual que en la Entrega 1).
+| Obligatorio | UC-02 | Consulta técnico-comercial con RAG, citas verificadas, login con roles |
+| Obligatorio | UC-01 | Evaluación de integración: extracción de parámetros + `compat_engine` + aprobación humana |
+| Fuera por plazo | UC-03 / externo | Pliegos e investigador externo: se documentan como trabajo futuro |
 
 ## 2. Agentes del producto (LangGraph)
 
-### Nodos con LLM
-| # | Agente | Función | Salida |
+| # | Agente | Función | En el MVP |
 |---|---|---|---|
-| A1 | Clasificador | Intención + entidades (modelo, variante, componente) | Pydantic; candidato a Ollama local |
-| A2 | Evaluador de evidencia | Reformula la consulta y juzga si los chunks alcanzan | suficiente / insuficiente + faltantes |
-| A3 | Investigador externo (opc.) | ReAct con herramientas de solo lectura | Evidencia `provisional` |
-| A4 | Extractor de parámetros | V/I/niveles/pinout desde el datasheet, cada uno con su cita | Pydantic con `fuente_chunk_id` |
-| A5 | Redactor | Respuesta o informe citando solo la evidencia recibida | Texto con `[c:id]` |
-| A6 | Analista de pliegos (opc.) | Divide el pliego en requisitos y evalúa cada uno | cumple / no cumple / sin evidencia |
+| A1 | Clasificador | Intención + entidades | Sí (candidato a Ollama) |
+| A2 | Evaluador de evidencia | ¿Alcanzan los chunks? | Sí |
+| A4 | Extractor de parámetros | V/I/niveles con cita | Sí |
+| A5 | Redactor | Respuesta citando solo la evidencia | Sí |
+| A3 | Investigador externo | ReAct de solo lectura | No (futuro) |
+| A6 | Analista de pliegos | Matriz de cumplimiento | No (futuro) |
 
-### Nodos determinísticos
-`guard_input` · `resolve_entities` · `retrieve_hybrid` · `compat_engine` · `verify_citations` · `budget_guard` · `human_review` (interrupt) · `audit`
-
-### Grafo
+Nodos determinísticos: `guard_input` · `resolve_entities` · `retrieve_hybrid` · `compat_engine` · `verify_citations` · `budget_guard` · `human_review` · `audit`.
 
 ```
 START → guard_input ─(bloqueado)→ END
-      → classify_intent (A1) → resolve_entities ─(ambiguo)→ ask_clarification [interrupt]
+      → classify_intent (A1) → resolve_entities
       → router:
-         comercial/técnica: retrieve_hybrid → grade_evidence (A2)
-                            ─(insuficiente y externo permitido)→ external_research (A3) ↺
-                            → draft_answer (A5) → verify_citations ─(falla, 1 reintento)→ draft_answer
+         comercial/técnica: retrieve_hybrid → grade_evidence (A2) → draft_answer (A5)
+                            → verify_citations ─(falla, 1 reintento)→ draft_answer
          integración:       retrieve specs → extract_params (A4) → compat_engine
-                            ─(data_insufficient)→ informe
-                            → draft (A5) → human_review [interrupt]
-         pliego:            split_requirements (A6) → Send ×N eval_req → aggregate → human_review
+                            → draft (A5) → human_review (aprobación en la UI, rol ingeniería)
          fuera de alcance:  respuesta fija
       → audit → END
 ```
 
-### Estado (`ATCIUState`)
-`user{id, role, acl}`, `query`, `intent`, `entities`, `evidence[]`, `external_evidence[]`, `params`, `compat_result`, `draft`, `citations`, `status`, `usage{tokens_in, tokens_out, usd, ms_por_nodo}`, `errors[]`.
+## 3. Stack
 
-Checkpointer: `PostgresSaver`, necesario para HITL y para las tareas asíncronas (`202` + `GET /tareas/{id}`).
-
-## 3. Stack propuesto (a confirmar)
-
-| Componente | Propuesta | Motivo |
+| Componente | Elección | Motivo |
 |---|---|---|
-| Backend | FastAPI + LangGraph | Respeta la Entrega 1; async; Pydantic |
-| DB / vectores / auth / archivos | Supabase (Postgres + pgvector + Auth + Storage) | Un solo servicio cubre ACID, embeddings, login y PDFs |
-| Worker | Background task + checkpointer | Simplifica el worker separado de la Entrega 1 (ADR) |
-| Frontend | Next.js en Vercel (alt.: Streamlit) | Estados de carga, cancelar y errores claros (Nielsen) |
-| Hosting backend | Render / Railway (Docker) | CI/CD desde GitHub |
-| LLM | Agnóstico; por defecto GPT-5.4 mini | Desacople de proveedor (Entrega 1) |
-| Observabilidad | LangSmith + logs JSON | Trazas por nodo, ms y tokens (sección 3.2) |
+| Frontend + app | Streamlit (Community Cloud) | Plazo de una semana; todo en Python; despliegue directo desde GitHub |
+| Orquestación | LangGraph como paquete `backend/app` importado por Streamlit | Monolito modular (ADR 0001) |
+| DB + vectores | Supabase Postgres + pgvector | ACID + embeddings en una base, como en la Entrega 1 |
+| LLM | OpenAI GPT-5.4 mini; embeddings OpenAI | Costo de referencia de la Entrega 1 |
+| Observabilidad | Logs JSON (ms, tokens, costo) + LangSmith | Sección 3.2 |
 | Local | Ollama para A1 | Sección 7 |
 
-## 4. Fases
+## 4. Cronograma (1/12 → 8/12)
 
-| Fase | Entregable | Estado |
-|---|---|---|
-| 0 | Repo, estructura, plan, agentes de Claude Code, CI, gitleaks | en curso |
-| 1 | Esquema SQL, seed sintético, ingesta de documentos públicos | — |
-| 2 | Grafo mínimo de consulta + tests con LLM simulado | — |
-| 3 | Login + frontend mínimo + **primer despliegue** | — |
-| 4 | Subgrafo de integración + `compat_engine` + HITL | — |
-| 5 | Seguridad OWASP + observabilidad | — |
-| 6 | (opc.) Investigador externo | — |
-| 7 | (opc.) Pliegos | — |
-| 8 | Ollama + benchmark, prueba con usuario, Nielsen, documento final | — |
+| Día | Fecha | Objetivo | Agente de apoyo |
+|---|---|---|---|
+| 1 | 1/12 | Decisiones, fuentes, cuentas (OpenAI, Supabase, Streamlit Cloud), esquema SQL + seed | investigador-fuentes, arquitecto |
+| 2 | 2/12 | Ingesta de documentos + búsqueda híbrida + tests | arquitecto |
+| 3 | 3/12 | Grafo de consulta + UI Streamlit con login + **primer despliegue** | evidencia-produccion |
+| 4 | 4/12 | Integración: A4 + `compat_engine` + aprobación humana | arquitecto |
+| 5 | 5/12 | OWASP (rate limit, injection, PII, presupuesto) + logs | auditor-seguridad |
+| 6 | 6/12 | Prueba con compañero + Nielsen + Ollama benchmark + capturas | auditor-ux, ia-local |
+| 7 | 7/12 | Documento final + revisión contra la matriz | revisor-entrega |
+| — | 8/12 | Entrega | — |
 
-## 5. Decisiones abiertas
-- Fecha de entrega.
-- Proveedor de LLM y API keys disponibles.
-- Frontend: Next.js o Streamlit.
-- Usuario real para la prueba de UX.
-- Documentos públicos de Unitree a indexar.
+Cada día cierra con commits y push (agente `git-cowork`).
+
+## 5. Protección de la API key (pública en internet)
+
+1. La clave vive solo en los *secrets* del hosting (Streamlit Cloud) y en `.env` local; nunca en el repo ni en el navegador.
+2. Clave dedicada en un **proyecto propio de OpenAI** para ATCIU, con **presupuesto mensual** bajo y permisos restringidos a los modelos usados.
+3. Crédito **prepago** sin recarga automática: el gasto máximo es el saldo cargado.
+4. La app exige **login**: solo usuarios invitados llegan al LLM.
+5. Límites en código: consultas por usuario/minuto, tokens por consulta y presupuesto diario (`budget_guard`).
+6. Después de la corrección: **revocar la clave** (la app queda con respuesta degradada o se apaga).
