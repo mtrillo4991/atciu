@@ -13,4 +13,4 @@
 - No reescribir historial publicado ni falsear fechas.
 
 ## Agentes de apoyo (.claude/agents)
-git-cowork · arquitecto · evidencia-produccion · auditor-ux · auditor-seguridad · ia-local · revisor-entrega
+git-cowork · arquitecto · investigador-fuentes · evidencia-produccion · auditor-ux · auditor-seguridad · ia-local · revisor-entrega
