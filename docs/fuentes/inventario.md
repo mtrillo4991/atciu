@@ -2,6 +2,8 @@
 
 **Criterio:** solo fuentes de acceso público (sin login, sin NDA, sin registro), verificadas por lectura web el **2026-12-01**. Los PDF se leyeron en memoria, sin descargarlos al repositorio. No se incluye ningún documento confidencial de Unitree ni del distribuidor.
 
+> **Aclaración sobre F08–F11 (componentes).** El B2 no tiene indicadores LED que muestren su FSM; UC-01 trata de agregar un indicador **externo**. Los componentes F08–F11 **no provienen de documentación del B2**: Claude Code los propuso como candidatos plausibles (tira direccionable, level shifter, convertidor DC-DC y baliza industrial) para que el corpus tenga datasheets reales sobre los cuales evaluar compatibilidad. Ingeniería no los validó y pueden reemplazarse por los componentes realmente investigados en UC-01.
+
 ## 1. Tabla de fuentes
 
 | ID | Documento | URL directa | Tipo | Caso de uso | Datos útiles concretos que contiene | ¿Acceso público verificado? | Observaciones |
