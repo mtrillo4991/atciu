@@ -4,6 +4,12 @@
 !.env.example
 *.pem
 *.key
+*-key
+*_key
+*password*
+*secret*
+!**/secrets.toml.example
+.streamlit/secrets.toml
 
 # Python
 __pycache__/
