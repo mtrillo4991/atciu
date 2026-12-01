@@ -11,6 +11,8 @@ Base: especificación de la Entrega 1 (9/11/2026). Este plan traduce esa especif
 | Frontend | **Streamlit** | Monolito Python; ver ADR 0001 |
 | Prueba UX | Un compañero de trabajo | Guion de tareas en la fase del día 6 |
 | Fuentes | Inventario por agente `investigador-fuentes` | `docs/fuentes/inventario.md` |
+| Región DB | Supabase en **us-east-1** (no São Paulo) | Misma región que Streamlit Community Cloud: menor latencia app↔DB |
+| Esquema DB | Tablas en esquema `atciu`, no `public` | La API REST automática de Supabase no las expone (seguridad) |
 
 ## 1. Alcance del MVP
 
