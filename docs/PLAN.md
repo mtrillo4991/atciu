@@ -6,7 +6,7 @@ Base: especificación de la Entrega 1 (9/11/2026). Este plan traduce esa especif
 
 | Tema | Decisión | Consecuencia |
 |---|---|---|
-| Plazo | Entrega el **8/12/2026**; 1–2 h/día (~10–14 h) | Alcance recortado al núcleo + integración simplificada |
+| Plazo | Entrega el **7/12/2026 a las 23:59**; 1–2 h/día (~10–14 h) | Alcance recortado al núcleo + integración simplificada |
 | LLM | **OpenAI** (GPT-5.4 mini + embeddings) | Clave protegida según la sección 6 |
 | Frontend | **Streamlit** | Monolito Python; ver ADR 0001 |
 | Prueba UX | Un compañero de trabajo | Guion de tareas en la fase del día 6 |
@@ -56,7 +56,7 @@ START → guard_input ─(bloqueado)→ END
 | Observabilidad | Logs JSON (ms, tokens, costo) + LangSmith | Sección 3.2 |
 | Local | Ollama para A1 | Sección 7 |
 
-## 4. Cronograma (1/12 → 8/12)
+## 4. Cronograma (1/12 → 7/12 23:59)
 
 | Día | Fecha | Objetivo | Agente de apoyo |
 |---|---|---|---|
@@ -66,8 +66,7 @@ START → guard_input ─(bloqueado)→ END
 | 4 | 4/12 | Integración: A4 + `compat_engine` + aprobación humana | arquitecto |
 | 5 | 5/12 | OWASP (rate limit, injection, PII, presupuesto) + logs | auditor-seguridad |
 | 6 | 6/12 | Prueba con compañero + Nielsen + Ollama benchmark + capturas | auditor-ux, ia-local |
-| 7 | 7/12 | Documento final + revisión contra la matriz | revisor-entrega |
-| — | 8/12 | Entrega | — |
+| 7 | 7/12 | Documento final + revisión contra la matriz; **entrega antes de las 23:59** | revisor-entrega |
 
 Cada día cierra con commits y push (agente `git-cowork`).
 
