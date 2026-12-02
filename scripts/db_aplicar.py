@@ -24,8 +24,13 @@ def main(solo_listar: bool) -> None:
         aplicados = {r["archivo"]: r["sha256"] for r in conn.execute("select * from atciu_meta.aplicados")}
         conn.commit()
 
-        for carpeta in CARPETAS:
-            for archivo in sorted(carpeta.glob("*.sql")):
+        # Orden global por número: migración N, luego seed N. Así una base vacía se reconstruye
+        # en el mismo orden histórico (p. ej. el seed 001 llena tablas que la migración 004 elimina).
+        archivos = sorted(((a, i) for i, c in enumerate(CARPETAS) for a in c.glob("*.sql")),
+                          key=lambda x: (int(x[0].name.split("_")[0]), x[1]))
+        for archivo, _ in archivos:
+            carpeta = archivo.parent
+            if True:
                 nombre = f"{carpeta.name}/{archivo.name}"
                 sql = archivo.read_text(encoding="utf-8")
                 sha = hashlib.sha256(sql.encode()).hexdigest()
