@@ -171,6 +171,43 @@ def extraer_pdf(contenido: bytes) -> list[Bloque]:
     return bloques
 
 
+# ---------------------------------------------------------------- Código
+_INICIO_PY = re.compile(r"^(\s{0,4})(class|def|async def)\s+(\w+)")
+_INICIO_CPP = re.compile(r"^\s{0,4}(?:class|struct)\s+(\w+)|^\s{0,8}[\w:<>,~\*&\s]+?\b(\w+)\s*\([^;]*\)\s*(?:const)?\s*(?:override)?\s*\{?\s*$")
+_NO_FUNCION = {"if", "for", "while", "switch", "return", "else", "catch"}
+
+
+def extraer_codigo(contenido: bytes, lenguaje: str) -> list[Bloque]:
+    """Corta el código por clase/función para que cada fragmento sea un ejemplo entendible."""
+    bloques, nombre, actual = [], "encabezado e imports", []
+    for linea in contenido.decode("utf-8", errors="replace").splitlines():
+        nuevo = None
+        if lenguaje == "py":
+            m = _INICIO_PY.match(linea)
+            nuevo = m.group(3) if m else None
+        else:
+            m = _INICIO_CPP.match(linea)
+            if m:
+                nuevo = m.group(1) or m.group(2)
+                nuevo = None if nuevo in _NO_FUNCION else nuevo
+        if nuevo and "".join(actual).strip():
+            bloques.append(Bloque(nombre, "\n".join(actual).strip("\n")))
+            actual = []
+        if nuevo:
+            nombre = nuevo
+        actual.append(linea.rstrip())
+    if "".join(actual).strip():
+        bloques.append(Bloque(nombre, "\n".join(actual).strip("\n")))
+    etiqueta = "Python" if lenguaje == "py" else "C++"
+    return [Bloque(f"{etiqueta} · {b.seccion} ({separar_identificador(b.seccion)})", b.texto) for b in bloques]
+
+
+def separar_identificador(nombre: str) -> str:
+    """'GetFsmId' → 'get fsm id'; 'terminal_handle' → 'terminal handle' (mejora la búsqueda)."""
+    nombre = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", nombre.replace("_", " "))
+    return re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", nombre).lower().strip()
+
+
 def extraer(contenido: bytes, tipo: str, fuente_id: str) -> list[Bloque]:
     if tipo == "html":
         return extraer_html(contenido, fuente_id)
@@ -178,4 +215,6 @@ def extraer(contenido: bytes, tipo: str, fuente_id: str) -> list[Bloque]:
         return extraer_md(contenido)
     if tipo == "pdf":
         return extraer_pdf(contenido)
+    if tipo in ("py", "cpp"):
+        return extraer_codigo(contenido, tipo)
     raise ValueError(f"tipo no soportado: {tipo}")

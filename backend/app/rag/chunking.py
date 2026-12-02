@@ -23,6 +23,10 @@ VARIANTES_POR_FUENTE = {
     "F02": ["B2"], "F04": ["B2"], "S02": ["B2"],
     "F03": ["G1", "G1-EDU"],
     "F05": ["GO2-AIR", "GO2-PRO", "GO2-EDU"],
+    # SDK: según F01/F03, el SDK está disponible en Go2 EDU (parcial en X) y en G1 EDU.
+    **{f: ["B2"] for f in ("G02", "G06", "G09", "G11")},
+    **{f: ["GO2-EDU", "GO2-X"] for f in ("G03", "G07", "G12")},
+    **{f: ["G1-EDU"] for f in ("G04", "G05", "G08", "G10", "G13")},
 }
 
 

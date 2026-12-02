@@ -1,0 +1,19 @@
+-- 003 — Repositorios oficiales de Unitree en GitHub (BSD-3-Clause), fijados a un commit.
+-- Complementan la guía oficial (solo C++) con ejemplos y API en Python. Agregado el 2/12/2026.
+set search_path to atciu, public;
+
+insert into documentos (fuente_id, titulo, url, tipo, origen, nivel_acceso, es_secundaria, licencia) values
+    ('G01', 'unitree_sdk2_python — README', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/README.md', 'readme', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G02', 'unitree_sdk2_python — ejemplo B2 SportClient (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/example/b2/high_level/b2_sport_client.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G03', 'unitree_sdk2_python — ejemplo Go2 SportClient (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/example/go2/high_level/go2_sport_client.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G04', 'unitree_sdk2_python — ejemplo G1 LocoClient (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/example/g1/high_level/g1_loco_client_example.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G05', 'unitree_sdk2_python — readme de ejemplos G1', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/example/g1/readme.md', 'readme', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G06', 'unitree_sdk2_python — API SportClient B2 (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/unitree_sdk2py/b2/sport/sport_client.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G07', 'unitree_sdk2_python — API SportClient Go2 (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/unitree_sdk2py/go2/sport/sport_client.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G08', 'unitree_sdk2_python — API LocoClient G1 (Python)', 'https://github.com/unitreerobotics/unitree_sdk2_python/blob/814556d15970dd2ecf1c9984e845ca02ab07e206/unitree_sdk2py/g1/loco/g1_loco_client.py', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G09', 'unitree_sdk2 — ejemplo B2 SportClient (C++)', 'https://github.com/unitreerobotics/unitree_sdk2/blob/b7fec6020eb93d4c059a6edf19905e12a75a8d3d/example/b2/b2_sport_client.cpp', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G10', 'unitree_sdk2 — ejemplo G1 LocoClient (C++)', 'https://github.com/unitreerobotics/unitree_sdk2/blob/b7fec6020eb93d4c059a6edf19905e12a75a8d3d/example/g1/high_level/g1_loco_client_example.cpp', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G11', 'unitree_sdk2 — API SportClient B2 (C++)', 'https://github.com/unitreerobotics/unitree_sdk2/blob/b7fec6020eb93d4c059a6edf19905e12a75a8d3d/include/unitree/robot/b2/sport/sport_client.hpp', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G12', 'unitree_sdk2 — API SportClient Go2 (C++)', 'https://github.com/unitreerobotics/unitree_sdk2/blob/b7fec6020eb93d4c059a6edf19905e12a75a8d3d/include/unitree/robot/go2/sport/sport_client.hpp', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G13', 'unitree_sdk2 — API LocoClient G1 (C++)', 'https://github.com/unitreerobotics/unitree_sdk2/blob/b7fec6020eb93d4c059a6edf19905e12a75a8d3d/include/unitree/robot/g1/loco/g1_loco_client.hpp', 'codigo', 'publico', 'publico', false, 'BSD-3-Clause'),
+    ('G14', 'unitree_mujoco — README (simulador)', 'https://github.com/unitreerobotics/unitree_mujoco/blob/1eb6642e3f3fdfb7fb13a9794fd6a2dd93ea0e7d/readme.md', 'readme', 'publico', 'publico', false, 'BSD-3-Clause');
