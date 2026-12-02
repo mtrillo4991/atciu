@@ -20,7 +20,7 @@ PATRONES_VARIANTE = [
 # Si el texto no menciona variantes, se usan las del documento.
 VARIANTES_POR_FUENTE = {
     "F01": ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU"],
-    "F02": ["B2"], "F04": ["B2"], "S02": ["B2"], "M01": ["B2"],
+    "F02": ["B2"], "F04": ["B2"], "S02": ["B2"], "M01": ["B2"], "M02": ["B2"],
     "F03": ["G1", "G1-EDU"],
     "F05": ["GO2-AIR", "GO2-PRO", "GO2-EDU"],
     # SDK: según F01/F03, el SDK está disponible en Go2 EDU (parcial en X) y en G1 EDU.

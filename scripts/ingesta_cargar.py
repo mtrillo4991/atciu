@@ -57,7 +57,7 @@ def main() -> None:
     ap.add_argument("--aprobar-como")
     ap.add_argument("--previsualizar", action="store_true")
     args = ap.parse_args()
-    ids = args.ids or sorted(FUENTES) + sorted(SINTETICOS) + ["M01"]
+    ids = args.ids or sorted(FUENTES) + sorted(SINTETICOS) + ["M01", "M02"]
 
     if args.previsualizar:
         for fid in ids:
