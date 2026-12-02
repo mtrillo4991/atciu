@@ -88,7 +88,8 @@ El sitio bloquea el acceso automatizado con un firewall (Tencent EdgeOne, "Restr
 
 | ID | Página | Estado |
 |---|---|---|
-| M01 | B2 SDK Development Guide — "User Interface Module Power Parameters" (support.unitree.com/home/en/B2_developer) | ✅ **Tabla completa**: captura de pantalla de Martín Trillo del 2/12/2026, transcripta textualmente y cargada. ⏳ Pendientes: diagramas de los conectores 2+2 y 2+8 (pinout) |
+| M01 | B2 SDK Development Guide — "User Interface Module Power Parameters" (support.unitree.com/home/en/B2_developer) | ✅ **Tabla completa**: captura de pantalla de Martín Trillo del 2/12/2026, transcripta textualmente y cargada |
+| M02 | B2 SDK Development Guide — "Cable Interface": pinout de los conectores (2+2) Power Line y (8+2) Signal Line | ✅ Capturas de Martín Trillo del 2/12/2026, transcriptas y cargadas. **Advertencias:** en el 2+2 el cable rojo es 485A y el positivo es el blanco; en el 8+2 los colores no siguen la norma T568. Los cables azul oscuro y amarillo no se usan |
 
 Datos de M01 (fuente primaria de Unitree):
 - **24 V: 10 A en total** (confirma el valor de F04, ahora con fuente oficial).
