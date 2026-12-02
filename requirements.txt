@@ -1,3 +1,8 @@
-# Dependencias mínimas (se amplían en cada fase)
+# Dependencias (se amplían en cada fase)
 python-dotenv>=1.0
 psycopg[binary]>=3.2
+openai>=1.50
+httpx>=0.27
+pypdf>=5.0
+beautifulsoup4>=4.12
+pytest>=8
