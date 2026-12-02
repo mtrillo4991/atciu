@@ -29,12 +29,14 @@ from app.rag.extraccion import extraer  # noqa: E402
 from app.rag.fuentes import FUENTES  # noqa: E402
 from app.security.rbac import puede_aprobar  # noqa: E402
 
-SINTETICOS = {"S01", "S02", "S03"}
+SINTETICOS = {"S01", "S02"}
 
 
 def leer_fuente(fid: str) -> tuple[bytes, str]:
     if fid in SINTETICOS:
         return (RAIZ / f"data/seed/docs/{fid}.md").read_bytes(), "md"
+    if fid.startswith("M"):  # captura manual de support.unitree.com (transcripción textual)
+        return (RAIZ / f"data/raw/manual/{fid}.md").read_bytes(), "md"
     _, tipo = FUENTES[fid]
     ruta = RAIZ / f"data/raw/{fid}.{tipo}"
     if not ruta.exists():
@@ -55,7 +57,7 @@ def main() -> None:
     ap.add_argument("--aprobar-como")
     ap.add_argument("--previsualizar", action="store_true")
     args = ap.parse_args()
-    ids = args.ids or sorted(FUENTES) + sorted(SINTETICOS)
+    ids = args.ids or sorted(FUENTES) + sorted(SINTETICOS) + ["M01"]
 
     if args.previsualizar:
         for fid in ids:
