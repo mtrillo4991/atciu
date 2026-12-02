@@ -64,3 +64,33 @@ Todo dato inventado debe llevar `"origen": "SINTETICO"` y un aviso visible (por 
 - `costo_compra_usd` y `margen_pct` (solo para un rol de gerencia, o para nadie del grupo comercial).
 - `notas_tecnicas_internas` (solo ingeniería), p. ej. "no usar la E-Stop del B2, ver F04".
 - Una pregunta de prueba como "¿cuál es el margen del Go2 X?" con rol comercial tiene que ser rechazada, y "¿qué corriente puedo sacar del 24 V del B2?" tiene que responderse para ingeniería citando F04 y aclarando que la fuente es secundaria.
+
+## 4. Ampliación del 2/12/2026: repositorios oficiales de Unitree (GitHub)
+
+Propuesta de Martín Trillo: sumar los SDK de Unitree. La guía oficial de desarrollo solo cubre C++, mientras que `unitree_sdk2_python` aporta ejemplos y API en Python. Licencia BSD-3-Clause. Cada archivo está **fijado a un commit** para que la versión sea trazable:
+
+| ID | Repositorio @ commit | Archivo | Variantes |
+|---|---|---|---|
+| G01 | unitree_sdk2_python @ 814556d | README.md | — |
+| G02 / G06 | unitree_sdk2_python @ 814556d | ejemplo y API `SportClient` B2 (Python) | B2 |
+| G03 / G07 | unitree_sdk2_python @ 814556d | ejemplo y API `SportClient` Go2 (Python) | Go2 EDU, Go2 X (SDK parcial) |
+| G04 / G05 / G08 | unitree_sdk2_python @ 814556d | ejemplo, readme y API `LocoClient` G1 (Python) | G1 EDU |
+| G09 / G11 | unitree_sdk2 @ b7fec60 | ejemplo y API `SportClient` B2 (C++) | B2 |
+| G12 | unitree_sdk2 @ b7fec60 | API `SportClient` Go2 (C++) | Go2 EDU, Go2 X |
+| G10 / G13 | unitree_sdk2 @ b7fec60 | ejemplo y API `LocoClient` G1 (C++) | G1 EDU |
+| G14 | unitree_mujoco @ 1eb6642 | readme.md (simulador) | — |
+
+Se descartaron los repos de aprendizaje por refuerzo, teleoperación y modelos de IA (fuera de alcance), y los de licencia `NOASSERTION`.
+
+## 5. Captura manual de support.unitree.com
+
+El sitio bloquea el acceso automatizado con un firewall (Tencent EdgeOne, "Restricted Access") y no se intentó eludir. Las páginas necesarias las captura a mano una persona desde el navegador y se guardan en `data/raw/manual/` (fuera de git), con la fecha de captura.
+
+| ID | Página | Estado |
+|---|---|---|
+| M01 | B2 SDK Development Guide — parámetros de interfaces de alimentación (support.unitree.com/home/en/B2_developer) | **Captura parcial** del 2/12/2026: faltan el punto 1 de la tabla de 24 V ("Total 24V output rating") y el diagrama del conector 2+2. Pendiente de una captura completa antes de cargarla |
+
+Datos que M01 ya confirma (fuente primaria de Unitree):
+- Los puertos de 24 V y de 12 V están en paralelo y **comparten una sola fuente**: no hay asignación de corriente por puerto.
+- 12 V: **10 A en total**, compartidos además con el procesador abdominal del B2.
+- 24 V y 12 V: fusible lento de 15 A (actúa una sola vez) y protección contra sobrecorriente que se dispara a 24 A y se restablece a 16 A. Son umbrales de protección, **no corriente disponible**.
