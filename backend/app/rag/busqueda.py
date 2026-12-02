@@ -31,9 +31,22 @@ class Evidencia:
     score: float
 
 
+# Palabras vacías (es/en): la configuración 'simple' de Postgres no las elimina.
+PALABRAS_VACIAS = set("""
+de la el los las un una unos unas y o u a al del en con por para sin sobre que como cual cuál cuales
+es son ser esta este estos estas eso esa ese hay tiene tienen puedo puede pueden se su sus lo le les
+me mi mis mas más muy ya no si sí antes despues después desde hasta cuanto cuánto cuanta cuánta
+the of and or to in on for with is are be can how what which from by at an it this that
+""".split())
+
+
 def consulta_fts(texto: str) -> str | None:
-    """Convierte la consulta en un tsquery OR seguro (solo alfanuméricos)."""
+    """Convierte la consulta en un tsquery OR seguro (solo alfanuméricos, sin palabras vacías).
+
+    Se conservan tokens de 2 caracteres solo si tienen dígitos (B2, G1) para no perder modelos.
+    """
     tokens = {t.lower() for t in re.findall(r"[0-9A-Za-zÁÉÍÓÚáéíóúÑñ]{2,}", texto)}
+    tokens = {t for t in tokens if t not in PALABRAS_VACIAS and (len(t) >= 3 or any(c.isdigit() for c in t))}
     return " | ".join(sorted(tokens)) or None
 
 

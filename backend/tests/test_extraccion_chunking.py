@@ -1,6 +1,6 @@
 from app.rag.busqueda import consulta_fts, fusion_rrf
 from app.rag.chunking import MAX_CHARS, detectar_variantes, dividir
-from app.rag.extraccion import Bloque, extraer_html
+from app.rag.extraccion import Bloque, extraer_codigo, extraer_html, separar_identificador
 
 GRILLA_GO2 = b"""<html><body><div class="parameter">
 <ul class="versions"><li></li><li><p class="name">AIR</p></li><li><p class="name">X</p></li></ul>
@@ -46,3 +46,20 @@ def test_consulta_fts_es_segura_ante_inyeccion_sql():
 def test_rrf_premia_coincidencias_en_ambos_rankings():
     p = fusion_rrf([[1, 2, 3], [3, 4]])
     assert max(p, key=p.get) == 3
+
+
+def test_consulta_fts_quita_palabras_vacias_y_conserva_modelos():
+    q = consulta_fts("¿Puedo probar el código del B2 en simulación antes?").split(" | ")
+    assert "b2" in q and "simulación" in q
+    assert not {"de", "el", "puedo", "antes", "en"} & set(q)
+
+
+def test_separa_identificadores_de_codigo():
+    assert separar_identificador("GetFsmId") == "get fsm id"
+    assert separar_identificador("terminal_handle") == "terminal handle"
+
+
+def test_codigo_se_corta_por_funcion():
+    src = b"import x\n\nclass SportClient:\n    def Move(self, vx):\n        pass\n    def StandUp(self):\n        pass\n"
+    secciones = [b.seccion for b in extraer_codigo(src, "py")]
+    assert any("Move (move)" in s for s in secciones) and any("StandUp (stand up)" in s for s in secciones)
