@@ -13,6 +13,9 @@ Base: especificación de la Entrega 1 (9/11/2026). Este plan traduce esa especif
 | Fuentes | Inventario por agente `investigador-fuentes` | `docs/fuentes/inventario.md` |
 | Región DB | Supabase en **us-east-1** (no São Paulo) | Misma región que Streamlit Community Cloud: menor latencia app↔DB |
 | Esquema DB | Tablas en esquema `atciu`, no `public` | La API REST automática de Supabase no las expone (seguridad) |
+| Precios | **ATCIU no maneja precios, stock ni márgenes** (2/12) | La Entrega 1 no los especifica; las consultas de precio se clasifican como fuera de alcance y se derivan al responsable comercial |
+| Alimentación B2 | Límites por **grupo compartido** (24 V: 10 A total; 12 V: 10 A total compartido con el procesador; USB: 3 A total, 1,5 A/puerto) | Fuente oficial M01: los puertos están en paralelo; la evaluación de integración suma los consumos contra el total del grupo |
+| Revisión humana de datos | Martín revisó los 6 puntos (2/12): fuentes secundarias como complemento (opción a), componentes candidatos confirmados, permisos por rol confirmados | Cumple el principio de la Entrega 1: nada se publica sin revisión de ingeniería |
 
 ## 1. Alcance del MVP
 

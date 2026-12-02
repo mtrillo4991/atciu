@@ -88,9 +88,17 @@ El sitio bloquea el acceso automatizado con un firewall (Tencent EdgeOne, "Restr
 
 | ID | Página | Estado |
 |---|---|---|
-| M01 | B2 SDK Development Guide — parámetros de interfaces de alimentación (support.unitree.com/home/en/B2_developer) | **Captura parcial** del 2/12/2026: faltan el punto 1 de la tabla de 24 V ("Total 24V output rating") y el diagrama del conector 2+2. Pendiente de una captura completa antes de cargarla |
+| M01 | B2 SDK Development Guide — "User Interface Module Power Parameters" (support.unitree.com/home/en/B2_developer) | ✅ **Tabla completa**: captura de pantalla de Martín Trillo del 2/12/2026, transcripta textualmente y cargada. ⏳ Pendientes: diagramas de los conectores 2+2 y 2+8 (pinout) |
 
-Datos que M01 ya confirma (fuente primaria de Unitree):
+Datos de M01 (fuente primaria de Unitree):
+- **24 V: 10 A en total** (confirma el valor de F04, ahora con fuente oficial).
+- **USB Type-C del módulo de usuario: 3 A en total y 1,5 A por puerto**, compartidos con el Type-C del procesador abdominal.
 - Los puertos de 24 V y de 12 V están en paralelo y **comparten una sola fuente**: no hay asignación de corriente por puerto.
 - 12 V: **10 A en total**, compartidos además con el procesador abdominal del B2.
 - 24 V y 12 V: fusible lento de 15 A (actúa una sola vez) y protección contra sobrecorriente que se dispara a 24 A y se restablece a 16 A. Son umbrales de protección, **no corriente disponible**.
+
+## 6. Cambios del 2/12/2026 tras la revisión humana
+
+- **Precios retirados:** ATCIU responde consultas técnicas. S01 pasó a ser una guía técnica para el área comercial, sin precios, stock ni plazos, y S03 (costos y márgenes) se eliminó. Las versiones anteriores de S01 se conservan como historial no vigente.
+- **El valor sintético de "3 A por puerto de 12 V" se eliminó** porque contradice la fuente oficial M01.
+- **Fuentes secundarias (F04, F05):** se mantienen como complemento (pinout, advertencia de la E-Stop), marcadas como secundarias.
