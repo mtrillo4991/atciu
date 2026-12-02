@@ -1,0 +1,69 @@
+"""División de bloques en fragmentos (chunks) citables y etiquetado de variantes."""
+import re
+from dataclasses import dataclass, field
+
+from app.rag.extraccion import Bloque
+
+MAX_CHARS = 1200
+SOLAPAMIENTO_LINEAS = 1
+
+# Patrones de variantes. El orden importa: "G1 EDU" antes que "G1".
+PATRONES_VARIANTE = [
+    ("GO2-AIR", r"\bGo2\s*AIR\b"),
+    ("GO2-PRO", r"\bGo2\s*PRO\b"),
+    ("GO2-X", r"\bGo2\s*X\b"),
+    ("GO2-EDU", r"\bGo2\s*EDU\b"),
+    ("B2", r"\bB2\b"),
+    ("G1-EDU", r"\bG1\s*EDU\b"),
+    ("G1", r"\bG1\b(?!\s*EDU)"),
+]
+# Si el texto no menciona variantes, se usan las del documento.
+VARIANTES_POR_FUENTE = {
+    "F01": ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU"],
+    "F02": ["B2"], "F04": ["B2"], "S02": ["B2"],
+    "F03": ["G1", "G1-EDU"],
+    "F05": ["GO2-AIR", "GO2-PRO", "GO2-EDU"],
+}
+
+
+@dataclass
+class Chunk:
+    orden: int
+    seccion: str
+    contenido: str
+    variantes: list[str] = field(default_factory=list)
+
+
+def detectar_variantes(texto: str, fuente_id: str) -> list[str]:
+    encontradas = [cod for cod, pat in PATRONES_VARIANTE if re.search(pat, texto, re.IGNORECASE)]
+    return encontradas or VARIANTES_POR_FUENTE.get(fuente_id, [])
+
+
+def _partir(texto: str) -> list[str]:
+    """Parte por líneas sin superar MAX_CHARS, repitiendo la última línea como contexto."""
+    lineas = [l for l in texto.splitlines() if l.strip()]
+    partes, actual = [], []
+    for linea in lineas:
+        while len(linea) > MAX_CHARS:  # línea larguísima (PDF sin saltos)
+            corte = linea.rfind(" ", 0, MAX_CHARS)
+            corte = corte if corte > MAX_CHARS // 2 else MAX_CHARS
+            if actual:
+                partes.append("\n".join(actual)); actual = []
+            partes.append(linea[:corte]); linea = linea[corte:].lstrip()
+        if actual and len("\n".join(actual + [linea])) > MAX_CHARS:
+            partes.append("\n".join(actual))
+            actual = actual[-SOLAPAMIENTO_LINEAS:] if SOLAPAMIENTO_LINEAS else []
+        actual.append(linea)
+    if actual:
+        partes.append("\n".join(actual))
+    return partes
+
+
+def dividir(bloques: list[Bloque], fuente_id: str, titulo: str) -> list[Chunk]:
+    chunks = []
+    for bloque in bloques:
+        for parte in _partir(bloque.texto):
+            # Encabezado de contexto: mejora la recuperación y deja la cita autocontenida.
+            contenido = f"[{fuente_id} · {titulo} · {bloque.seccion}]\n{parte}"
+            chunks.append(Chunk(len(chunks), bloque.seccion, contenido, detectar_variantes(contenido, fuente_id)))
+    return chunks
