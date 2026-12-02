@@ -21,7 +21,7 @@ def _embedding_de(fuente_id: str) -> list[float]:
     return [float(x) for x in v["e"].strip("[]").split(",")]
 
 
-@pytest.mark.parametrize("fuente", ["S02", "S03", "S01", "F04"])
+@pytest.mark.parametrize("fuente", ["S02", "S01", "M01", "F04"])
 @pytest.mark.parametrize("rol", ["comercial", "ingenieria", "admin"])
 def test_nunca_devuelve_niveles_no_permitidos(rol, fuente):
     permitidos = {"comercial": {"publico", "interno_comercial"},
@@ -38,10 +38,38 @@ def test_ingenieria_recupera_la_ficha_tecnica_interna():
     assert any(e.fuente_id == "S02" for e in ev)
 
 
-def test_documento_restringido_inaccesible_para_todos():
-    for rol in ("comercial", "ingenieria", "admin"):
-        ev, _ = buscar("costo de compra margen", rol, k=30, embedding=_embedding_de("S03"))
-        assert all(e.fuente_id != "S03" for e in ev)
+def test_nivel_restringido_inaccesible_para_todos():
+    """Un fragmento 'restringido' (vigente) no debe aparecer para ningún rol del MVP."""
+    marca = "zzqxrestringidoprueba"
+    with conectar() as c:
+        doc = c.execute("select id from documentos where fuente_id = 'S02'").fetchone()["id"]
+        vid = c.execute("""insert into documento_versiones (documento_id, etiqueta, sha256, aprobado, vigente)
+                           values (%s, 'test', md5(random()::text), true, false) returning id""", (doc,)).fetchone()["id"]
+        c.execute("""insert into documento_chunks (version_id, orden, contenido, nivel_acceso)
+                     values (%s, 0, %s, 'restringido')""", (vid, f"dato confidencial {marca}"))
+        # Se lo marca vigente solo durante la prueba, sin tocar la versión real de S02.
+        c.execute("update documento_versiones set vigente = false where documento_id = %s and vigente", (doc,))
+        c.execute("update documento_versiones set vigente = true where id = %s", (vid,))
+    try:
+        for rol in ("comercial", "ingenieria", "admin"):
+            ev, _ = buscar(marca, rol, k=5, usar_embeddings=False)
+            assert ev == []
+    finally:
+        with conectar() as c:
+            c.execute("delete from documento_versiones where id = %s", (vid,))
+            c.execute("""update documento_versiones set vigente = true where id = (
+                         select max(id) from documento_versiones where documento_id = %s and aprobado)""", (doc,))
+
+
+def test_no_quedan_precios_vigentes():
+    """Decisión 2/12/2026: ATCIU no maneja precios; ningún documento sintético vigente contiene VALORES de precio,
+    margen o stock (las menciones a la regla 'no se manejan precios' sí están permitidas)."""
+    with conectar() as c:
+        n = c.execute("""select count(*) n from documento_chunks c join documento_versiones v on v.id = c.version_id
+                         and v.vigente join documentos d on d.id = v.documento_id
+                         where d.origen = 'sintetico'
+                           and c.contenido ~* '(USD|US\\$|\\$)\\s*[0-9]|margen[^.\\n]*[0-9]+\\s*%|stock:\\s*[0-9]'""").fetchone()["n"]
+    assert n == 0
 
 
 def test_degrada_a_texto_completo_sin_embeddings():
