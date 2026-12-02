@@ -1,0 +1,9 @@
+[project]
+name = "atciu"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+markers = ["integracion: requiere DATABASE_URL (Supabase); sin llamadas pagas a OpenAI"]

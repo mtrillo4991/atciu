@@ -1,0 +1,48 @@
+from app.rag.busqueda import consulta_fts, fusion_rrf
+from app.rag.chunking import MAX_CHARS, detectar_variantes, dividir
+from app.rag.extraccion import Bloque, extraer_html
+
+GRILLA_GO2 = b"""<html><body><div class="parameter">
+<ul class="versions"><li></li><li><p class="name">AIR</p></li><li><p class="name">X</p></li></ul>
+<div class="categorys"><div class="category-name">Performance</div><ul class="params">
+<li><p class="name">Payload</p><div class="values"><p>7kg</p></div><div class="values"><p>8kg</p></div></li>
+</ul></div></div></body></html>"""
+
+
+def test_grilla_unitree_asigna_cada_valor_a_su_variante():
+    bloques = extraer_html(GRILLA_GO2, "F01")
+    assert bloques[0].texto == "Payload — Go2 AIR: 7kg; Go2 X: 8kg"
+
+
+def test_grilla_con_columnas_desparejas_no_asigna_a_ciegas():
+    html = GRILLA_GO2.replace(b'<div class="values"><p>8kg</p></div>', b"")
+    assert "sin variante asignada" in extraer_html(html, "F01")[0].texto
+
+
+def test_detecta_go2x_sin_confundir_g1_edu():
+    assert detectar_variantes("datos del Go2 X", "F99") == ["GO2-X"]
+    assert detectar_variantes("G1 EDU: 18 months", "F99") == ["G1-EDU"]
+
+
+def test_variantes_por_defecto_del_documento():
+    assert detectar_variantes("texto sin modelo", "F04") == ["B2"]
+    assert detectar_variantes("texto sin modelo", "F08") == []
+
+
+def test_chunks_respetan_tamano_y_llevan_cita():
+    texto = "\n".join(f"línea {i} " + "x" * 90 for i in range(60))
+    chunks = dividir([Bloque("p. 3", texto)], "F09", "Datasheet")
+    assert len(chunks) > 1
+    for c in chunks:
+        assert c.contenido.startswith("[F09 · Datasheet · p. 3]")
+        assert len(c.contenido) <= MAX_CHARS + 60
+
+
+def test_consulta_fts_es_segura_ante_inyeccion_sql():
+    q = consulta_fts("WS2812B'); drop table x; -- | & !")
+    assert set(q.replace(" | ", " ").split()) <= {"ws2812b", "drop", "table"}
+
+
+def test_rrf_premia_coincidencias_en_ambos_rankings():
+    p = fusion_rrf([[1, 2, 3], [3, 4]])
+    assert max(p, key=p.get) == 3
