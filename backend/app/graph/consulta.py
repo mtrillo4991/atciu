@@ -31,6 +31,7 @@ from app.precios import costo_usd
 from app.rag.busqueda import Evidencia, buscar
 from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
+from app.security.autenticacion import validar_sesion
 from app.security.guard import validar_cuota, validar_texto
 from app.security.salida_compatibilidad import afirma_aptitud
 
@@ -104,6 +105,7 @@ def registrar_uso(e: Estado, usos: list) -> list:
 # ---------------------------------------------------------------- nodos
 def guard_input(e: Estado) -> Estado:
     t0 = time.perf_counter()
+    validar_sesion(e["usuario"])
     r = validar_texto(e["consulta"])
     if r.permitido:
         r = validar_cuota(e["usuario"]["id"], e["request_id"])
@@ -164,7 +166,7 @@ def sin_evidencia(e: Estado) -> Estado:
 def extraer_parametros(e: Estado) -> Estado:
     t0 = time.perf_counter()
     evidencias = e["evidencias"]
-    cambios = {"tarea_id": f"INT-{time.strftime('%Y%m%d')}-{secrets.token_hex(6).upper()}",
+    cambios = {"tarea_id": f"INT-{time.strftime('%Y%m%d')}-{secrets.token_hex(16).upper()}",
                "parametros_extraidos": [],
                "evaluacion": {"ids_relevantes": [ev.chunk_id for ev in evidencias]}}
     if evidencias:
@@ -391,7 +393,7 @@ def grafo():
 
 
 def nuevo_request_id() -> str:
-    return f"CON-{time.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+    return f"CON-{time.strftime('%Y%m%d')}-{secrets.token_hex(16).upper()}"
 
 
 def estado_inicial(consulta: str, usuario: dict) -> Estado:

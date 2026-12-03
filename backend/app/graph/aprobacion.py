@@ -2,15 +2,15 @@
 import json
 
 from app.db.conexion import conectar
+from app.security.autenticacion import validar_sesion
 from app.security.rbac import puede_aprobar
 
 ESTADOS = {"approve": "approved", "reject": "rejected"}
 
 
 def _validar_revisor(c, revisor):
-    usuario = c.execute("select rol::text as rol from usuarios where id = %s and activo for share",
-                        (revisor["id"],)).fetchone()
-    if not usuario or not puede_aprobar(usuario["rol"]):
+    validar_sesion(revisor, conexion=c)
+    if not puede_aprobar(revisor["rol"]):
         raise PermissionError("La revisión requiere un usuario activo de ingeniería.")
 
 
