@@ -62,6 +62,7 @@ class Redaccion(BaseModel):
 # ---------------------------------------------------------------- estado
 class Estado(TypedDict, total=False):
     request_id: str
+    inicio_consulta: float
     tarea_id: str
     parametros_extraidos: list
     datos_integracion: dict
@@ -286,6 +287,8 @@ def verificar_citas(e: Estado) -> Estado:
 def finalizar(e: Estado) -> Estado:
     """Persiste la consulta como tarea y el evento de auditoría (el consumo ya se registró por llamada)."""
     t0 = time.perf_counter()
+    pasos_previos = e.get("pasos", [])
+    inicio = e.get("inicio_consulta", t0 - sum(ms for _, ms in pasos_previos) / 1000)
     uid = e["usuario"]["id"]
     clasif = e.get("clasificacion") or {}
     resultado = {"respuesta": e.get("respuesta"), "citas": e.get("citas", []), "advertencias": e.get("advertencias", []),
@@ -312,16 +315,24 @@ def finalizar(e: Estado) -> Estado:
                              values (%s, %s, %s, %s, %s, %s, %s)""",
                           (tarea_id, datos["interfaz_id"], componente_id, chequeo["regla"],
                            json.dumps(parametros, ensure_ascii=False), chequeo["resultado"], chequeo["faltantes"]))
-        c.execute("""insert into eventos_auditoria (actor_id, accion, entidad, entidad_id, detalle)
-                     values (%s, %s, 'tarea', %s, %s)""",
-                  (uid, tipo, tarea_id, json.dumps({"estado": e.get("estado"), "intencion": clasif.get("intencion")})))
+        # La última sentencia y el commit quedan incluidos en el log posterior al commit.
+        metricas = {"duracion_total_ms": int((time.perf_counter() - inicio) * 1000),
+                    "pasos": pasos_previos + _paso("finalizar", t0)}
+        c.execute("""with auditoria as (
+                         insert into eventos_auditoria (actor_id, accion, entidad, entidad_id, detalle)
+                         values (%s, %s, 'tarea', %s, %s)
+                     )
+                     update tareas set resultado = resultado || %s::jsonb where id = %s""",
+                  (uid, tipo, tarea_id, json.dumps({"estado": e.get("estado"), "intencion": clasif.get("intencion")}),
+                   json.dumps(metricas), tarea_id))
+    paso_final = _paso("finalizar", t0)
     log_evento(evento="consulta_finalizada", request_id=e["request_id"], tarea_id=tarea_id, usuario=e["usuario"]["username"],
                rol=e["usuario"]["rol"], estado=e.get("estado"), intencion=clasif.get("intencion"),
                tokens_in=sum(u.tokens_in for u in e.get("uso", [])),
                tokens_out=sum(u.tokens_out for u in e.get("uso", [])),
                costo_usd=round(sum(u.costo_usd for u in e.get("uso", [])), 6),
-               duracion_total_ms=sum(ms for _, ms in e.get("pasos", [])), pasos=e.get("pasos", []))
-    return {"pasos": _paso("finalizar", t0)}
+               duracion_total_ms=int((time.perf_counter() - inicio) * 1000), pasos=pasos_previos + paso_final)
+    return {"pasos": paso_final}
 
 
 # ---------------------------------------------------------------- rutas
@@ -385,4 +396,4 @@ def nuevo_request_id() -> str:
 
 def estado_inicial(consulta: str, usuario: dict) -> Estado:
     return {"request_id": nuevo_request_id(), "usuario": usuario, "consulta": consulta,
-            "uso": [], "pasos": [], "intentos_redaccion": 0}
+            "uso": [], "pasos": [], "intentos_redaccion": 0, "inicio_consulta": time.perf_counter()}
