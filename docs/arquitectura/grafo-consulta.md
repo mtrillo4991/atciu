@@ -1,0 +1,105 @@
+# Grafo LangGraph de consulta — ATCIU
+
+Fuente: `backend/app/graph/consulta.py` (`construir_grafo()`), `backend/app/graph/prompts.py`, `backend/app/llm.py`.
+
+## 1. Diagrama del grafo real
+
+```mermaid
+flowchart TD
+    S((START)) --> G["guard_input<br/><i>determinístico</i><br/>validar_texto → validar_cuota"]
+    G -->|"ruta_guard:<br/>estado == 'failed'"| F
+    G -->|"ruta_guard:<br/>si no"| C["clasificar 🤖 A1<br/>Clasificacion · effort=low"]
+    C -->|"ruta_intencion:<br/>intencion ∈ {precio, fuera_de_alcance}"| RF["respuesta_fija<br/><i>determinístico</i><br/>RESPUESTA_PRECIO / RESPUESTA_FUERA"]
+    C -->|"ruta_intencion:<br/>si no"| R["recuperar<br/><i>determinístico + embeddings</i><br/>buscar(k=10) híbrida + RBAC"]
+    RF --> F
+    R --> E["evaluar_evidencia 🤖 A2<br/>EvaluacionEvidencia · effort=low<br/>(sin evidencias ⇒ no llama al LLM)"]
+    E -->|"ruta_evidencia:<br/>ids_relevantes vacío"| SE["sin_evidencia<br/><i>determinístico</i><br/>estado = data_insufficient"]
+    E -->|"ruta_evidencia:<br/>ids_relevantes no vacío"| RD["redactar 🤖 A5<br/>Redaccion · effort=medium<br/>intentos_redaccion += 1"]
+    SE --> F
+    RD --> V["verificar_citas<br/><i>determinístico</i><br/>regex [c:ID] ⊆ evidencias y ≥ 1 cita"]
+    V -->|"ruta_citas:<br/>error_citas y estado ≠ needs_evidence<br/>(reintento con el error en el prompt)"| RD
+    V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>o intentos ≥ 2 ⇒ needs_evidence"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · uso_llm · eventos_auditoria<br/>log consulta_finalizada"]
+    F --> X((END))
+
+    classDef llm fill:#fde68a,stroke:#b45309,color:#000;
+    classDef det fill:#dbeafe,stroke:#1d4ed8,color:#000;
+    class C,E,RD llm;
+    class G,RF,R,SE,V,F det;
+```
+
+🤖 / amarillo = nodo con LLM (`gpt-5.4-mini`, Responses API con salida estructurada). Azul = código determinístico. `recuperar` llama a la API de embeddings, no al LLM generativo.
+
+### Rutas condicionales exactas
+
+| Función | Origen | Código | Destinos |
+|---|---|---|---|
+| `ruta_guard` | `guard_input` | `"finalizar" if e.get("estado") == "failed" else "clasificar"` | `clasificar`, `finalizar` |
+| `ruta_intencion` | `clasificar` | `"respuesta_fija" if intencion in ("precio", "fuera_de_alcance") else "recuperar"` | `respuesta_fija`, `recuperar` |
+| `ruta_evidencia` | `evaluar_evidencia` | `"redactar" if e["evaluacion"]["ids_relevantes"] else "sin_evidencia"` | `redactar`, `sin_evidencia` |
+| `ruta_citas` | `verificar_citas` | `"redactar" if e.get("error_citas") and e.get("estado") != "needs_evidence" else "finalizar"` | `redactar`, `finalizar` |
+
+Aristas fijas: `START → guard_input`, `respuesta_fija → finalizar`, `recuperar → evaluar_evidencia`, `sin_evidencia → finalizar`, `redactar → verificar_citas`, `finalizar → END`.
+
+### Reintento de redacción
+
+`MAX_INTENTOS_REDACCION = 2`. Si `verificar_citas` encuentra una respuesta sin citas o con IDs inexistentes, deja `error_citas` y vuelve a `redactar`, que agrega al prompt: *"Tu respuesta anterior fue rechazada por el verificador: … Corregí las citas usando únicamente IDs de los fragmentos provistos."* Si el segundo intento también falla, `estado = needs_evidence`, `citas = []` y la UI muestra las fuentes encontradas para revisión manual. Como máximo hay 4 llamadas al LLM por consulta (A1 + A2 + 2 × A5).
+
+### Estados finales posibles
+
+| Estado | Nodo que lo fija | Cuándo |
+|---|---|---|
+| `failed` | `guard_input` | Consulta vacía, demasiado larga, inyección, límite por minuto o presupuesto diario |
+| `completed` | `respuesta_fija` | Intención `precio` o `fuera_de_alcance` |
+| `completed` | `verificar_citas` | Todas las citas existen y hay al menos una |
+| `data_insufficient` | `sin_evidencia` | El evaluador no marcó ningún fragmento relevante (o no se recuperó ninguno) |
+| `needs_evidence` | `verificar_citas` | Citas inválidas después de 2 redacciones |
+
+Una excepción no controlada (OpenAI o Postgres caídos) **no** pasa por `finalizar`: se propaga a `streamlit_app.procesar()`, que muestra un mensaje sin traza (ver [secuencia-consulta.md](secuencia-consulta.md)).
+
+## 2. Estado (`class Estado(TypedDict, total=False)`)
+
+| Campo | Tipo | Escribe | Uso |
+|---|---|---|---|
+| `request_id` | `str` | `estado_inicial` | `CON-AAAAMMDD-XXXXXX`; clave de `tareas` y de los logs |
+| `usuario` | `dict` | `estado_inicial` | `{id, username, rol}` de la sesión de Streamlit |
+| `consulta` | `str` | `estado_inicial` | Texto del usuario |
+| `estado` | `str` | guard_input, respuesta_fija, sin_evidencia, verificar_citas | `completed` · `needs_evidence` · `data_insufficient` · `failed` |
+| `motivo_bloqueo` | `str` | guard_input | `vacia` · `demasiado_larga` · `inyeccion` · `rate_limit` · `presupuesto` |
+| `clasificacion` | `dict` | clasificar | `Clasificacion.model_dump()` |
+| `evidencias` | `list[Evidencia]` | recuperar | Dataclass: `chunk_id, fuente_id, titulo, url, seccion, contenido, nivel_acceso, origen, es_secundaria, variantes, score` |
+| `evaluacion` | `dict` | evaluar_evidencia | `EvaluacionEvidencia` con `ids_relevantes` filtrados contra los recuperados |
+| `respuesta` | `str` | guard_input, respuesta_fija, sin_evidencia, redactar, verificar_citas | Texto mostrado al usuario |
+| `advertencias` | `list[str]` | redactar (+ `AVISO_INTEGRACION` si intención `integracion`) | Precauciones |
+| `citas` | `list[int]` | verificar_citas | IDs de chunk validados, ordenados |
+| `error_citas` | `str` | verificar_citas | Motivo del rechazo; dispara el reintento |
+| `intentos_redaccion` | `int` | estado_inicial (0), redactar (+1) | Corte del reintento |
+| `uso` | `Annotated[list, operator.add]` | clasificar, recuperar, evaluar_evidencia, redactar | `llm.Uso(nodo, modelo, tokens_in, tokens_out, costo_usd, duracion_ms)`; reductor acumulativo |
+| `pasos` | `Annotated[list, operator.add]` | todos los nodos | `(nodo, ms)`; reductor acumulativo; alimenta la UI y el log final |
+
+## 3. Contratos Pydantic de salida del LLM
+
+Se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JSON Schema estricto y devuelve `output_parsed`. Si es `None`, `llm.estructurado` lanza `ValueError`.
+
+| Contrato | Nodo | Campos | Validación adicional en código |
+|---|---|---|---|
+| `Clasificacion` | clasificar (A1) | `intencion: Literal["comercial_tecnica","tecnica","desarrollo","integracion","precio","fuera_de_alcance"]` · `variantes: list[Literal["GO2-AIR","GO2-PRO","GO2-X","GO2-EDU","B2","G1","G1-EDU"]]` · `consulta_busqueda: str` (palabras clave en inglés) · `motivo: str` | El `Literal` impide variantes inventadas; la ruta la decide `ruta_intencion` |
+| `EvaluacionEvidencia` | evaluar_evidencia (A2) | `ids_relevantes: list[int]` · `suficiente: bool` · `faltante: str` | `ids_relevantes` se intersecta con los `chunk_id` recuperados ("nunca confiar en IDs del LLM") |
+| `Redaccion` | redactar (A5) | `respuesta: str` (con `[c:ID]`) · `advertencias: list[str]` | `verificar_citas` exige ≥ 1 cita y que todas existan entre las evidencias |
+
+Observaciones del código (no son errores, pero conviene conocerlas):
+- `ruta_evidencia` usa solo `ids_relevantes`; el campo `suficiente` se guarda pero no cambia la ruta. Con evidencia parcial se redacta igual y el redactor debe declarar lo faltante.
+- `redactar` recibe solo los fragmentos relevantes, pero `verificar_citas` valida contra **todas** las evidencias recuperadas.
+
+## Diferencias con la Entrega 1
+
+| Entrega 1 / PLAN | Código |
+|---|---|
+| Nodos `classify_intent` → `resolve_entities` → router | Un solo nodo `clasificar` resuelve intención y variantes (lista cerrada) |
+| `retrieve_hybrid`, `grade_evidence`, `draft_answer`, `verify_citations`, `audit` | `recuperar`, `evaluar_evidencia`, `redactar`, `verificar_citas`, `finalizar` (mismos roles, nombres en español) |
+| `budget_guard` como nodo propio | Integrado en `guard_input` (`validar_cuota`), antes de cualquier llamada al LLM |
+| Rama de integración: `extract_params` (A4) → `compat_engine` → `human_review` | No implementada; `integracion` sigue la rama RAG y agrega `AVISO_INTEGRACION` |
+| Respuesta fija solo para fuera de alcance | También para `precio` (decisión del 2/12: ATCIU no maneja precios) |
+| Investigador externo (A3) cuando falta evidencia | No existe; sin evidencia ⇒ `data_insufficient` |
+
+---
+Fuente: generado a partir del código en el commit 4f266a0
