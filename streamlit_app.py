@@ -11,7 +11,7 @@ import streamlit as st  # noqa: E402
 from app.db.conexion import conectar  # noqa: E402
 from app.graph.consulta import estado_inicial, grafo  # noqa: E402
 from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
-from app.security.hashing import verificar  # noqa: E402
+from app.security.hashing import HASH_SENUELO, verificar  # noqa: E402
 
 st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
 
@@ -59,7 +59,8 @@ def login() -> None:
             st.error("No se pudo conectar con la base de datos. Probá de nuevo en unos minutos.")
             return
         # Mismo mensaje para usuario inexistente o clave incorrecta (no revelar cuál falló).
-        if fila and verificar(clave, fila["password_hash"]):
+        ok = verificar(clave, fila["password_hash"] if fila else HASH_SENUELO)  # mismo costo exista o no
+        if fila and ok:
             st.session_state.usuario = {k: fila[k] for k in ("id", "username", "nombre", "rol")}
             st.session_state.historial = []
             st.session_state.intentos_login = 0

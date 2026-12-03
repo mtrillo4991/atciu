@@ -19,3 +19,8 @@ def verificar(clave: str, almacenado: str) -> bool:
         return hmac.compare_digest(calc.hex(), h)
     except (ValueError, TypeError):
         return False
+
+
+# Hash señuelo: si el usuario no existe se verifica igual contra este valor, para que el tiempo de
+# respuesta no revele qué usuarios existen (enumeración por tiempo).
+HASH_SENUELO = hashear(secrets.token_urlsafe(16))
