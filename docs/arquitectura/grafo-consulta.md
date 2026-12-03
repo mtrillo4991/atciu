@@ -12,19 +12,23 @@ flowchart TD
     C -->|"ruta_intencion:<br/>intencion ∈ {precio, fuera_de_alcance}"| RF["respuesta_fija<br/><i>determinístico</i><br/>RESPUESTA_PRECIO / RESPUESTA_FUERA"]
     C -->|"ruta_intencion:<br/>si no"| R["recuperar<br/><i>determinístico + embeddings</i><br/>buscar(k=10) híbrida + RBAC"]
     RF --> F
-    R --> E["evaluar_evidencia 🤖 A2<br/>EvaluacionEvidencia · effort=low<br/>(sin evidencias ⇒ no llama al LLM)"]
+    R -->|consulta general| E["evaluar_evidencia 🤖 A2<br/>EvaluacionEvidencia · effort=low<br/>(sin evidencias ⇒ no llama al LLM)"]
+    R -->|integración| A4["extraer_parametros 🤖 A4"]
+    A4 --> DB["resolver_robot"]
+    DB --> COMP["compat_engine"]
+    COMP --> RD
     E -->|"ruta_evidencia:<br/>ids_relevantes vacío"| SE["sin_evidencia<br/><i>determinístico</i><br/>estado = data_insufficient"]
     E -->|"ruta_evidencia:<br/>ids_relevantes no vacío"| RD["redactar 🤖 A5<br/>Redaccion · effort=medium<br/>intentos_redaccion += 1"]
     SE --> F
     RD --> V["verificar_citas<br/><i>determinístico</i><br/>regex [c:ID] ⊆ evidencias y ≥ 1 cita"]
     V -->|"ruta_citas:<br/>error_citas y estado ≠ needs_evidence<br/>(reintento con el error en el prompt)"| RD
-    V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>o intentos ≥ 2 ⇒ needs_evidence"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · uso_llm · eventos_auditoria<br/>log consulta_finalizada"]
+    V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>consulta general agotada ⇒ needs_evidence<br/>integración ⇒ pending_review"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · uso_llm · eventos_auditoria<br/>log consulta_finalizada"]
     F --> X((END))
 
     classDef llm fill:#fde68a,stroke:#b45309,color:#000;
     classDef det fill:#dbeafe,stroke:#1d4ed8,color:#000;
-    class C,E,RD llm;
-    class G,RF,R,SE,V,F det;
+    class C,E,RD,A4 llm;
+    class G,RF,R,SE,V,F,DB,COMP det;
 ```
 
 🤖 / amarillo = nodo con LLM (`gpt-5.4-mini`, Responses API con salida estructurada). Azul = código determinístico. `recuperar` llama a la API de embeddings, no al LLM generativo.
@@ -35,14 +39,15 @@ flowchart TD
 |---|---|---|---|
 | `ruta_guard` | `guard_input` | `"finalizar" if e.get("estado") == "failed" else "clasificar"` | `clasificar`, `finalizar` |
 | `ruta_intencion` | `clasificar` | `"respuesta_fija" if intencion in ("precio", "fuera_de_alcance") else "recuperar"` | `respuesta_fija`, `recuperar` |
+| `ruta_recuperacion` | `recuperar` | Integración → A4 | `extraer_parametros`, `evaluar_evidencia` |
 | `ruta_evidencia` | `evaluar_evidencia` | `"redactar" if e["evaluacion"]["ids_relevantes"] else "sin_evidencia"` | `redactar`, `sin_evidencia` |
-| `ruta_citas` | `verificar_citas` | `"redactar" if e.get("error_citas") and e.get("estado") != "needs_evidence" else "finalizar"` | `redactar`, `finalizar` |
+| `ruta_citas` | `verificar_citas` | Reintenta si hay error y quedan intentos | `redactar`, `finalizar` |
 
-Aristas fijas: `START → guard_input`, `respuesta_fija → finalizar`, `recuperar → evaluar_evidencia`, `sin_evidencia → finalizar`, `redactar → verificar_citas`, `finalizar → END`.
+Aristas fijas: `START → guard_input`, `respuesta_fija → finalizar`, `extraer_parametros → resolver_robot → compat_engine → redactar`, `sin_evidencia → finalizar`, `redactar → verificar_citas`, `finalizar → END`.
 
 ### Reintento de redacción
 
-`MAX_INTENTOS_REDACCION = 2`. Si `verificar_citas` encuentra una respuesta sin citas o con IDs inexistentes, deja `error_citas` y vuelve a `redactar`, que agrega al prompt: *"Tu respuesta anterior fue rechazada por el verificador: … Corregí las citas usando únicamente IDs de los fragmentos provistos."* Si el segundo intento también falla, `estado = needs_evidence`, `citas = []` y la UI muestra las fuentes encontradas para revisión manual. Como máximo hay 4 llamadas al LLM por consulta (A1 + A2 + 2 × A5).
+`MAX_INTENTOS_REDACCION = 2`. Si `verificar_citas` encuentra una respuesta sin citas o con IDs inexistentes, deja `error_citas` y vuelve a `redactar`, que agrega al prompt: *"Tu respuesta anterior fue rechazada por el verificador: … Corregí las citas usando únicamente IDs de los fragmentos provistos."* El filtro H07 aplica el mismo reintento a afirmaciones de aptitud en la respuesta y sus advertencias. Si se agotan los intentos se muestra un mensaje fijo y las fuentes disponibles. Una consulta general queda en `needs_evidence` y un informe de integración en `pending_review`. Como máximo hay 4 llamadas al LLM por consulta (A1 + A2 o A4 + 2 × A5).
 
 ### Estados finales posibles
 
@@ -52,6 +57,7 @@ Aristas fijas: `START → guard_input`, `respuesta_fija → finalizar`, `recuper
 | `completed` | `respuesta_fija` | Intención `precio` o `fuera_de_alcance` |
 | `completed` | `verificar_citas` | Todas las citas existen y hay al menos una |
 | `data_insufficient` | `sin_evidencia` | El evaluador no marcó ningún fragmento relevante (o no se recuperó ninguno) |
+| `pending_review` | `verificar_citas` | Informe de integración con chequeos persistidos, incluso si se agotó la redacción |
 | `needs_evidence` | `verificar_citas` | Citas inválidas después de 2 redacciones |
 
 Una excepción no controlada (OpenAI o Postgres caídos) **no** pasa por `finalizar`: se propaga a `streamlit_app.procesar()`, que muestra un mensaje sin traza (ver [secuencia-consulta.md](secuencia-consulta.md)).
@@ -97,9 +103,12 @@ Observaciones del código (no son errores, pero conviene conocerlas):
 | Nodos `classify_intent` → `resolve_entities` → router | Un solo nodo `clasificar` resuelve intención y variantes (lista cerrada) |
 | `retrieve_hybrid`, `grade_evidence`, `draft_answer`, `verify_citations`, `audit` | `recuperar`, `evaluar_evidencia`, `redactar`, `verificar_citas`, `finalizar` (mismos roles, nombres en español) |
 | `budget_guard` como nodo propio | Integrado en `guard_input` (`validar_cuota`), antes de cualquier llamada al LLM |
-| Rama de integración: `extract_params` (A4) → `compat_engine` → `human_review` | No implementada; `integracion` sigue la rama RAG y agrega `AVISO_INTEGRACION` |
+| Rama de integración: `extract_params` (A4) → `compat_engine` → `human_review` | El grafo finaliza el informe pendiente. Ingeniería registra la decisión fuera del grafo mediante `aprobacion.decidir`. |
 | Respuesta fija solo para fuera de alcance | También para `precio` (decisión del 2/12: ATCIU no maneja precios) |
 | Investigador externo (A3) cuando falta evidencia | No existe; sin evidencia ⇒ `data_insufficient` |
 
----
-Fuente: generado a partir del código en el commit 4f266a0
+## Informe de integración
+
+A4 extrae valores en V y A y cita fragmentos por campo. El código descarta referencias ajenas al conjunto recuperado. El catálogo técnico prevalece para los campos informados. El motor evalúa la alimentación y, cuando corresponde, los niveles lógicos. Usa el 80 % del total del grupo por defecto, aplica el límite por puerto si existe y registra el uso de corriente típica cuando la máxima falta. Un consumo interno compartido sin cuantificar deja el chequeo del grupo en `data_insufficient`.
+
+El informe conserva un id `INT-…` y vincula el id de la consulta utilizado para cuota y consumo. La tarea, sus chequeos y el evento de creación se escriben juntos. La decisión posterior usa el rol vigente, bloquea la fila de la tarea durante la transacción y admite una decisión por versión. El estado de la revisión y el resultado eléctrico se muestran por separado.

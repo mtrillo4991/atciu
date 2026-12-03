@@ -76,7 +76,7 @@ OWASP Top 10 para LLM (2025) = LLMxx; OWASP API Security Top 10 (2023) = APIx.
 | H12 | Corregido | Hash señuelo: scrypt se ejecuta exista o no el usuario | AppTest manual |
 | H14 | Corregido parcialmente | Toda consulta que pasa la validación de texto deja una reserva y cuenta para el rate limit; las bloqueadas por inyección no llegan al LLM | — |
 | H15 | Corregido | `connect_timeout=10` y `statement_timeout=15 s` | tests de integración |
-| H07 | Pendiente (día 4) | Filtro determinístico de afirmaciones de compatibilidad, junto con `compat_engine` | — |
+| H07 | Mitigado (día 4) | `verificar_citas` filtra afirmaciones de aptitud en la respuesta y advertencias de todas las rutas de redacción. El informe eléctrico se calcula por separado y la revisión humana se registra en DB. El filtro por patrones tiene cobertura parcial del lenguaje natural. | `test_grafo_consulta.py` |
 | H08 | Aceptado | Contraseñas demo aleatorias de 16 caracteres; bloqueo persistente por usuario queda como mejora | — |
 | H09, H11, H13, H16–H18 | Pendientes de evaluación (día 5, OWASP) | — | — |
 
