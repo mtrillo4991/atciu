@@ -71,14 +71,21 @@ def validar_cuota(usuario_id: int, request_id: str) -> ResultadoGuard:
     presupuesto = float(os.getenv("DAILY_BUDGET_USD_PER_USER", "0.50"))
     with conectar() as c:
         c.execute("select pg_advisory_xact_lock(%s::bigint)", (usuario_id,))
+        c.execute("savepoint reserva_cuota")
         c.execute("""insert into uso_llm (request_id, usuario_id, nodo, modelo, tokens_in, tokens_out, costo_usd,
                      duracion_ms) values (%s, %s, 'reserva', 'ninguno', 0, 0, 0, 0)""", (request_id, usuario_id))
         r = c.execute("""select
               count(distinct request_id) filter (where creado_en > now() - interval '1 minute') as ultimo_minuto,
               coalesce(sum(costo_usd) filter (where creado_en > date_trunc('day', now())), 0) as costo_hoy
             from uso_llm where usuario_id = %s""", (usuario_id,)).fetchone()
-    if r["ultimo_minuto"] > por_minuto:  # incluye la reserva propia
-        return ResultadoGuard(False, "rate_limit", "Alcanzaste el límite de consultas por minuto. Esperá un momento.")
-    if float(r["costo_hoy"]) >= presupuesto:
-        return ResultadoGuard(False, "presupuesto", "Se alcanzó el presupuesto diario de consultas con IA para tu usuario.")
-    return ResultadoGuard(True)
+        if r["ultimo_minuto"] > por_minuto:  # incluye la reserva propia
+            resultado = ResultadoGuard(False, "rate_limit",
+                                      "Alcanzaste el límite de consultas por minuto. Esperá un momento.")
+        elif float(r["costo_hoy"]) >= presupuesto:
+            resultado = ResultadoGuard(False, "presupuesto",
+                                      "Se alcanzó el presupuesto diario de consultas con IA para tu usuario.")
+        else:
+            return ResultadoGuard(True)
+        # El lock se adquirió antes del savepoint y se conserva hasta cerrar la transacción.
+        c.execute("rollback to savepoint reserva_cuota")
+        return resultado
