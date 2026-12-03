@@ -151,6 +151,9 @@ def redactar(e: Estado) -> Estado:
         f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(usadas)}{correccion}",
         Redaccion, e["request_id"], esfuerzo="medium")
     advertencias = list(salida.advertencias)
+    if not e["evaluacion"].get("suficiente", True):
+        faltante = e["evaluacion"].get("faltante") or "parte de la información pedida"
+        advertencias.append(f"Respuesta parcial: la documentación aprobada no cubre {faltante}.")
     if e["clasificacion"]["intencion"] == "integracion":
         advertencias.append(prompts.AVISO_INTEGRACION)
     return {"respuesta": salida.respuesta, "advertencias": advertencias, "uso": [uso],
@@ -158,10 +161,10 @@ def redactar(e: Estado) -> Estado:
 
 
 def verificar_citas(e: Estado) -> Estado:
-    """Determinístico: toda cita debe existir entre los fragmentos recuperados y debe haber al menos una."""
+    """Determinístico: toda cita debe ser uno de los fragmentos entregados al redactor y debe haber al menos una."""
     t0 = time.perf_counter()
     citas = [int(x) for x in re.findall(r"\[c:(\d+)\]", e["respuesta"])]
-    validos = {ev.chunk_id for ev in e["evidencias"]}
+    validos = set(e["evaluacion"]["ids_relevantes"])  # solo lo que el redactor vio, no todo lo recuperado
     invalidas = sorted(set(citas) - validos)
     if not citas:
         error = "la respuesta no contiene ninguna cita [c:ID]"

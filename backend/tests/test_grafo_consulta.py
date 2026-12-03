@@ -92,3 +92,23 @@ def test_integracion_agrega_aviso_de_no_compatibilidad(entorno):
              redactar={"respuesta": "El grupo da 10 A [c:1].", "advertencias": []})
     out = _correr("¿Puedo conectar una baliza al B2?")
     assert any("no constituye una evaluación de compatibilidad" in a for a in out["advertencias"])
+
+
+def test_cita_a_fragmento_recuperado_pero_no_entregado_se_rechaza(entorno):
+    """El fragmento 2 fue recuperado, pero el evaluador lo descartó: el redactor no lo vio y no puede citarlo."""
+    r, llamadas = entorno
+    r.update(clasificar=CLASIF, evaluar_evidencia={"ids_relevantes": [1], "suficiente": True, "faltante": ""},
+             redactar=[{"respuesta": "Dato [c:2].", "advertencias": []},
+                       {"respuesta": "Dato [c:2].", "advertencias": []}])
+    out = _correr()
+    assert out["estado"] == "needs_evidence" and llamadas.count("redactar") == 2
+
+
+def test_evidencia_parcial_agrega_advertencia(entorno):
+    r, _ = entorno
+    r.update(clasificar=CLASIF,
+             evaluar_evidencia={"ids_relevantes": [1], "suficiente": False, "faltante": "el consumo del sensor"},
+             redactar={"respuesta": "El grupo da 10 A [c:1].", "advertencias": []})
+    out = _correr()
+    assert out["estado"] == "completed"
+    assert any("Respuesta parcial" in a and "el consumo del sensor" in a for a in out["advertencias"])
