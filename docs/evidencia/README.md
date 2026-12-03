@@ -6,11 +6,14 @@ App: https://atciu-cygnus.streamlit.app · Hosting: Streamlit Community Cloud ·
 
 | Archivo | Qué muestra |
 |---|---|
+| `00_login.png` | Pantalla de acceso (ventana de incógnito, URL de producción visible) |
 | `01a_consulta_tecnica_g1.png` | Consulta técnica (rol comercial): respuesta con citas numeradas |
 | `01b_consulta_tecnica_g1_fuentes_sin_precio.png` | Fuentes citadas con su contenido; la fila de precio ya no aparece (filtro del 3/12). Pie: 7,5 s · 4102 tokens · USD 0,0049 |
 | `02_consulta_precio_derivada.png` | Consulta de precio: derivada al responsable comercial sin búsqueda ni redacción (3,0 s · 589 tokens) |
 | `03_integracion_patlite_b2.png` | Informe de integración: tabla de chequeos determinísticos, faltantes y "Pendiente de revisión de ingeniería" |
 | `04_revisiones_pendientes_antes.png` / `05_revision_registrada_despues.png` | Rol ingeniería: lista de informes y revisión registrada (HITL) |
+| `06a_ollama_prompt_sin_descripciones.png` | Ollama (qwen2.5:3b) en terminal con prompt abreviado: clasifica mal (`precio`). Ver análisis de IA local |
+| `06b_ollama_prompt_completo.png` | Ollama con el prompt completo: clasifica bien (`tecnica`, `B2`) |
 
 ## Traza de la consulta `CON-20261203-2984B1` (tabla `atciu.uso_llm` + `tareas.resultado`)
 
