@@ -1,7 +1,8 @@
 """Logs estructurados en JSON (stdout) y persistencia de consumo. Insumo de la Sección 3.2.
 
 Cada línea incluye request_id, nodo, duración en ms y tokens/costo cuando hay LLM.
-El logger de httpx (INFO) registra cada llamada al proveedor con su código HTTP (p. ej. 200 OK).
+Los loggers de httpx/httpx2 (INFO) registran cada llamada al proveedor con su código HTTP (p. ej. 200 OK).
+El SDK de OpenAI ≥3 usa httpx2: sin ese nombre, el código HTTP no aparecía en producción.
 """
 import json
 import logging
@@ -27,7 +28,7 @@ def logger() -> logging.Logger:
     if not _configurado:
         h = logging.StreamHandler(sys.stdout)
         h.setFormatter(_FormatoJSON())
-        for nombre in ("atciu", "httpx"):
+        for nombre in ("atciu", "httpx", "httpx2"):
             lg = logging.getLogger(nombre)
             lg.handlers = [h]
             lg.setLevel(logging.INFO)
@@ -38,3 +39,6 @@ def logger() -> logging.Logger:
 
 def log_evento(**campos) -> None:
     logger().info(campos)
+
+
+logger()  # configurar al importar: así también queda registrada la primera llamada HTTP
