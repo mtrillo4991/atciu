@@ -78,12 +78,25 @@ def _paso(nombre: str, t0: float) -> list:
     return [(nombre, int((time.perf_counter() - t0) * 1000))]
 
 
+def registrar_uso(e: Estado, usos: list) -> list:
+    """Persiste el consumo apenas ocurre: si la consulta falla o se interrumpe después, el gasto ya cuenta
+    para el rate limit y el presupuesto diario (OWASP LLM10 / API4)."""
+    if usos:
+        with conectar() as c, c.cursor() as cur:
+            cur.executemany(
+                """insert into uso_llm (request_id, usuario_id, nodo, modelo, tokens_in, tokens_out, costo_usd,
+                   duracion_ms) values (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                [(e["request_id"], e["usuario"]["id"], u.nodo, u.modelo, u.tokens_in, u.tokens_out, u.costo_usd,
+                  u.duracion_ms) for u in usos])
+    return usos
+
+
 # ---------------------------------------------------------------- nodos
 def guard_input(e: Estado) -> Estado:
     t0 = time.perf_counter()
     r = validar_texto(e["consulta"])
     if r.permitido:
-        r = validar_cuota(e["usuario"]["id"])
+        r = validar_cuota(e["usuario"]["id"], e["request_id"])
     if not r.permitido:
         log_evento(evento="bloqueo", request_id=e["request_id"], motivo=r.motivo, usuario=e["usuario"]["username"])
         return {"estado": "failed", "motivo_bloqueo": r.motivo, "respuesta": r.mensaje_usuario,
@@ -95,7 +108,7 @@ def clasificar(e: Estado) -> Estado:
     t0 = time.perf_counter()
     salida, uso = llm.estructurado("clasificar", prompts.CLASIFICADOR.format(codigos=", ".join(CODIGOS_VARIANTE)),
                                    f"<consulta>\n{e['consulta']}\n</consulta>", Clasificacion, e["request_id"])
-    return {"clasificacion": salida.model_dump(), "uso": [uso], "pasos": _paso("clasificar", t0)}
+    return {"clasificacion": salida.model_dump(), "uso": registrar_uso(e, [uso]), "pasos": _paso("clasificar", t0)}
 
 
 def respuesta_fija(e: Estado) -> Estado:
@@ -113,7 +126,7 @@ def recuperar(e: Estado) -> Estado:
     uso = [llm.Uso("recuperar", MODELO_EMBEDDINGS, tokens, 0, costo_usd(MODELO_EMBEDDINGS, tokens), 0)] if tokens else []
     log_evento(evento="recuperacion", request_id=e["request_id"], fragmentos=len(evidencias),
                fuentes=sorted({ev.fuente_id for ev in evidencias}))
-    return {"evidencias": evidencias, "uso": uso, "pasos": _paso("recuperar", t0)}
+    return {"evidencias": evidencias, "uso": registrar_uso(e, uso), "pasos": _paso("recuperar", t0)}
 
 
 def evaluar_evidencia(e: Estado) -> Estado:
@@ -128,7 +141,7 @@ def evaluar_evidencia(e: Estado) -> Estado:
     validos = {ev.chunk_id for ev in e["evidencias"]}
     ev = salida.model_dump()
     ev["ids_relevantes"] = [i for i in ev["ids_relevantes"] if i in validos]  # nunca confiar en IDs del LLM
-    return {"evaluacion": ev, "uso": [uso], "pasos": _paso("evaluar_evidencia", t0)}
+    return {"evaluacion": ev, "uso": registrar_uso(e, [uso]), "pasos": _paso("evaluar_evidencia", t0)}
 
 
 def sin_evidencia(e: Estado) -> Estado:
@@ -156,7 +169,7 @@ def redactar(e: Estado) -> Estado:
         advertencias.append(f"Respuesta parcial: la documentación aprobada no cubre {faltante}.")
     if e["clasificacion"]["intencion"] == "integracion":
         advertencias.append(prompts.AVISO_INTEGRACION)
-    return {"respuesta": salida.respuesta, "advertencias": advertencias, "uso": [uso],
+    return {"respuesta": salida.respuesta, "advertencias": advertencias, "uso": registrar_uso(e, [uso]),
             "intentos_redaccion": e.get("intentos_redaccion", 0) + 1, "pasos": _paso("redactar", t0)}
 
 
@@ -181,7 +194,7 @@ def verificar_citas(e: Estado) -> Estado:
 
 
 def finalizar(e: Estado) -> Estado:
-    """Persiste la consulta como tarea, el consumo por llamada y el evento de auditoría."""
+    """Persiste la consulta como tarea y el evento de auditoría (el consumo ya se registró por llamada)."""
     t0 = time.perf_counter()
     uid = e["usuario"]["id"]
     clasif = e.get("clasificacion") or {}
@@ -193,10 +206,6 @@ def finalizar(e: Estado) -> Estado:
                      values (%s, 'consulta', %s, %s, %s, %s)""",
                   (e["request_id"], e.get("estado", "completed"), uid, json.dumps({"consulta": e["consulta"]}, ensure_ascii=False),
                    json.dumps(resultado, ensure_ascii=False)))
-        for u in e.get("uso", []):
-            c.execute("""insert into uso_llm (request_id, usuario_id, nodo, modelo, tokens_in, tokens_out, costo_usd, duracion_ms)
-                         values (%s, %s, %s, %s, %s, %s, %s, %s)""",
-                      (e["request_id"], uid, u.nodo, u.modelo, u.tokens_in, u.tokens_out, u.costo_usd, u.duracion_ms))
         c.execute("""insert into eventos_auditoria (actor_id, accion, entidad, entidad_id, detalle)
                      values (%s, 'consulta', 'tarea', %s, %s)""",
                   (uid, e["request_id"], json.dumps({"estado": e.get("estado"), "intencion": clasif.get("intencion")})))

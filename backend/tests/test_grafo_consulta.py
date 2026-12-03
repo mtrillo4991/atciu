@@ -22,7 +22,8 @@ def entorno(monkeypatch):
         return esquema(**valor), gc.llm.Uso(nodo, "falso", 10, 5, 0.0, 1)
 
     monkeypatch.setattr(gc.llm, "estructurado", falso_llm)
-    monkeypatch.setattr(gc, "validar_cuota", lambda uid: gc.validar_texto("consulta valida"))
+    monkeypatch.setattr(gc, "validar_cuota", lambda uid, rid: gc.validar_texto("consulta valida"))
+    monkeypatch.setattr(gc, "registrar_uso", lambda e, usos: usos)
     monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([_ev(1), _ev(2)], 0))
     monkeypatch.setattr(gc, "finalizar", lambda e: {"pasos": [("finalizar", 0)]})
     gc._GRAFO = None
