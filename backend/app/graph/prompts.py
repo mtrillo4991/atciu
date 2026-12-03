@@ -1,4 +1,6 @@
 """Prompts del grafo. El contenido recuperado se delimita como DATO no confiable (OWASP LLM01)."""
+import re
+
 
 CLASIFICADOR = """Sos el clasificador de ATCIU, asistente técnico interno de un distribuidor de robots Unitree.
 Analizá la consulta del usuario y devolvé:
@@ -50,6 +52,11 @@ AVISO_INTEGRACION = ("Esta respuesta resume la documentación disponible y no co
                      "por ingeniería.")
 
 
+def neutralizar_delimitadores(texto: str) -> str:
+    """Inyección indirecta: un documento no puede abrir ni cerrar los delimitadores que usa el prompt."""
+    return re.sub(r"<(\s*/?\s*(?:documento|consulta)\b)", r"‹\1", texto, flags=re.IGNORECASE)
+
+
 def bloque_fragmentos(evidencias) -> str:
     partes = []
     for e in evidencias:
@@ -59,5 +66,5 @@ def bloque_fragmentos(evidencias) -> str:
         if e.origen == "sintetico":
             marcas.append("DATO FICTICIO")
         extra = f' marcas="{", ".join(marcas)}"' if marcas else ""
-        partes.append(f'<documento id="{e.chunk_id}" fuente="{e.fuente_id}"{extra}>\n{e.contenido}\n</documento>')
+        partes.append(f'<documento id="{e.chunk_id}" fuente="{e.fuente_id}"{extra}>\n{neutralizar_delimitadores(e.contenido)}\n</documento>')
     return "\n".join(partes)
