@@ -11,7 +11,7 @@ Plataforma interna (caso académico) para el Área de Robótica de Cygnus Electr
 | Repositorio | https://github.com/mtrillo4991/atciu |
 | Arquitectura y UML | [docs/arquitectura/](docs/arquitectura/) |
 | Revisión de seguridad (OWASP) | [docs/seguridad/revision-pre-deploy.md](docs/seguridad/revision-pre-deploy.md) |
-| Trazas / logs | _pendiente: evidencia de producción_ |
+| Trazas / logs | [docs/evidencia/logs/](docs/evidencia/logs/) · capturas en [docs/evidencia/capturas/](docs/evidencia/capturas/) |
 | Documentación API | No aplica: monolito Streamlit sin API REST pública (ver [ADR 0001](docs/adr/0001-monolito-streamlit.md)) |
 
 ## Principio de diseño

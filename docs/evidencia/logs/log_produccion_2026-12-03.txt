@@ -1,0 +1,34 @@
+# Log de producción — Streamlit Community Cloud (https://atciu-cygnus.streamlit.app)
+# Copiado por Martín Trillo desde "Manage app" el 2026-12-02 (hora AR) / 2026-12-03 UTC.
+# Extracto: líneas JSON de la aplicación. Sin secretos (las claves viven en Secrets de Streamlit).
+# Nota: estas consultas son anteriores a la corrección del logger httpx2 (commit posterior); desde
+# esa corrección cada llamada a OpenAI agrega una línea {"logger": "httpx2", ... "HTTP/1.1 200 OK"}.
+
+## Consulta técnica (G1, batería) — antes del pool de conexiones
+{"ts": "2026-12-03T01:56:48Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-6B629B", "nodo": "clasificar", "modelo": "gpt-5.4-mini", "tokens_in": 526, "tokens_out": 109, "costo_usd": 0.000885, "duracion_ms": 3081}
+{"ts": "2026-12-03T01:56:51Z", "nivel": "INFO", "logger": "atciu", "evento": "recuperacion", "request_id": "CON-20261203-6B629B", "fragmentos": 10, "fuentes": ["F03", "G05", "G13", "S01"]}
+{"ts": "2026-12-03T01:56:53Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-6B629B", "nodo": "evaluar_evidencia", "modelo": "gpt-5.4-mini", "tokens_in": 2095, "tokens_out": 109, "costo_usd": 0.002062, "duracion_ms": 1535}
+{"ts": "2026-12-03T01:56:57Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-6B629B", "nodo": "redactar", "modelo": "gpt-5.4-mini", "tokens_in": 868, "tokens_out": 286, "costo_usd": 0.001938, "duracion_ms": 2778}
+{"ts": "2026-12-03T01:56:58Z", "nivel": "INFO", "logger": "atciu", "evento": "consulta_finalizada", "request_id": "CON-20261203-6B629B", "tarea_id": "CON-20261203-6B629B", "usuario": "comercial_demo", "rol": "comercial", "estado": "completed", "intencion": "comercial_tecnica", "tokens_in": 3513, "tokens_out": 504, "costo_usd": 0.004885, "duracion_total_ms": 12846, "pasos": [["guard_input", 777], ["clasificar", 3664], ["recuperar", 2939], ["evaluar_evidencia", 2110], ["redactar", 3356], ["verificar_citas", 0]]}
+
+## Consulta técnica (características de producto)
+{"ts": "2026-12-03T01:57:28Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-B7007E", "nodo": "clasificar", "modelo": "gpt-5.4-mini", "tokens_in": 522, "tokens_out": 90, "costo_usd": 0.000797, "duracion_ms": 1071}
+{"ts": "2026-12-03T01:57:31Z", "nivel": "INFO", "logger": "atciu", "evento": "recuperacion", "request_id": "CON-20261203-B7007E", "fragmentos": 10, "fuentes": ["F01", "F05"]}
+{"ts": "2026-12-03T01:57:33Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-B7007E", "nodo": "evaluar_evidencia", "modelo": "gpt-5.4-mini", "tokens_in": 3325, "tokens_out": 120, "costo_usd": 0.003034, "duracion_ms": 1687}
+{"ts": "2026-12-03T01:57:36Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-B7007E", "nodo": "redactar", "modelo": "gpt-5.4-mini", "tokens_in": 1154, "tokens_out": 125, "costo_usd": 0.001428, "duracion_ms": 1733}
+{"ts": "2026-12-03T01:57:37Z", "nivel": "INFO", "logger": "atciu", "evento": "consulta_finalizada", "request_id": "CON-20261203-B7007E", "tarea_id": "CON-20261203-B7007E", "usuario": "comercial_demo", "rol": "comercial", "estado": "completed", "intencion": "comercial_tecnica", "tokens_in": 5019, "tokens_out": 335, "costo_usd": 0.005259, "duracion_total_ms": 9672, "pasos": [["guard_input", 668], ["clasificar", 1647], ["recuperar", 2788], ["evaluar_evidencia", 2263], ["redactar", 2306], ["verificar_citas", 0]]}
+
+## Consulta de precio (derivada sin búsqueda ni redacción)
+{"ts": "2026-12-03T01:58:49Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-0F5C08", "nodo": "clasificar", "modelo": "gpt-5.4-mini", "tokens_in": 522, "tokens_out": 67, "costo_usd": 0.000693, "duracion_ms": 1054}
+{"ts": "2026-12-03T01:58:51Z", "nivel": "INFO", "logger": "atciu", "evento": "consulta_finalizada", "request_id": "CON-20261203-0F5C08", "tarea_id": "CON-20261203-0F5C08", "usuario": "comercial_demo", "rol": "comercial", "estado": "completed", "intencion": "precio", "tokens_in": 522, "tokens_out": 67, "costo_usd": 0.000693, "duracion_total_ms": 2306, "pasos": [["guard_input", 681], ["clasificar", 1625], ["respuesta_fija", 0]]}
+
+## Redespliegue con el pool de conexiones (01:59). Durante la recarga en caliente Streamlit mostró
+## KeyError: 'app.db.conexion' / 'app.rag.fuentes' (recarga de módulos mientras se actualizaba el código);
+## se resolvió solo al terminar ("Updated app!"). Registrado como incidente transitorio de despliegue.
+
+## Consulta de integración (Patlite LR6 + B2 24 V) — con pool de conexiones
+{"ts": "2026-12-03T02:01:06Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-902EA5", "nodo": "clasificar", "modelo": "gpt-5.4-mini", "tokens_in": 536, "tokens_out": 97, "costo_usd": 0.000839, "duracion_ms": 1920}
+{"ts": "2026-12-03T02:01:08Z", "nivel": "INFO", "logger": "atciu", "evento": "recuperacion", "request_id": "CON-20261203-902EA5", "fragmentos": 10, "fuentes": ["F11", "M01"]}
+{"ts": "2026-12-03T02:01:13Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-902EA5", "nodo": "extraer_parametros", "modelo": "gpt-5.4-mini", "tokens_in": 2460, "tokens_out": 619, "costo_usd": 0.004631, "duracion_ms": 5124}
+{"ts": "2026-12-03T02:01:20Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-902EA5", "nodo": "redactar", "modelo": "gpt-5.4-mini", "tokens_in": 4244, "tokens_out": 830, "costo_usd": 0.006918, "duracion_ms": 6749}
+{"ts": "2026-12-03T02:01:21Z", "nivel": "INFO", "logger": "atciu", "evento": "consulta_finalizada", "request_id": "CON-20261203-902EA5", "tarea_id": "INT-20261203-6855AE6A22C4", "usuario": "comercial_demo", "rol": "comercial", "estado": "pending_review", "intencion": "integracion", "tokens_in": 7280, "tokens_out": 1546, "costo_usd": 0.012388, "duracion_total_ms": 17258, "pasos": [["guard_input", 330], ["clasificar", 2179], ["recuperar", 1373], ["extraer_parametros", 5389], ["resolver_robot", 325], ["compat_engine", 0], ["redactar", 7019], ["verificar_citas", 0], ["finalizar", 537]]}
