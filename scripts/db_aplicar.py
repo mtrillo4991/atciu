@@ -16,6 +16,16 @@ from app.db.conexion import conectar  # noqa: E402
 CARPETAS = [RAIZ / "backend/app/db/migrations", RAIZ / "backend/app/db/seed"]
 
 
+MIGRACIONES_MANUALES = {"migrations/006_rol_app_minimo.sql"}
+
+
+def descubrir_archivos():
+    # Orden global por número y, dentro del mismo número, migración antes del seed.
+    return sorted(((archivo, i) for i, carpeta in enumerate(CARPETAS) for archivo in carpeta.glob("*.sql")
+                   if f"{carpeta.name}/{archivo.name}" not in MIGRACIONES_MANUALES),
+                  key=lambda x: (int(x[0].name.split("_")[0]), x[1]))
+
+
 def main(solo_listar: bool) -> None:
     with conectar() as conn:
         conn.execute("create schema if not exists atciu_meta")
@@ -24,11 +34,7 @@ def main(solo_listar: bool) -> None:
         aplicados = {r["archivo"]: r["sha256"] for r in conn.execute("select * from atciu_meta.aplicados")}
         conn.commit()
 
-        # Orden global por número: migración N, luego seed N. Así una base vacía se reconstruye
-        # en el mismo orden histórico (p. ej. el seed 001 llena tablas que la migración 004 elimina).
-        archivos = sorted(((a, i) for i, c in enumerate(CARPETAS) for a in c.glob("*.sql")),
-                          key=lambda x: (int(x[0].name.split("_")[0]), x[1]))
-        for archivo, _ in archivos:
+        for archivo, _ in descubrir_archivos():
             carpeta = archivo.parent
             if True:
                 nombre = f"{carpeta.name}/{archivo.name}"
