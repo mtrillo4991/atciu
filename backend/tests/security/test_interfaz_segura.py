@@ -65,3 +65,23 @@ def test_login_muestra_error_generico(monkeypatch):
     app.button[0].click().run()
     assert not app.exception
     assert app.error[0].value == MENSAJE_LOGIN
+
+
+def test_error_de_consulta_sobrevive_al_rerun(monkeypatch):
+    monkeypatch.setattr("app.security.autenticacion.validar_sesion", lambda _: None)
+    stream = Mock(side_effect=RuntimeError("detalle privado"))
+    monkeypatch.setattr("app.graph.consulta.grafo", lambda: SimpleNamespace(stream=stream))
+    app = AppTest.from_file(streamlit_app.__file__)
+    app.session_state["usuario"] = {"id": 7, "username": "demo", "nombre": "Demo", "rol": "comercial"}
+    app.session_state["historial"] = []
+    app.run()
+    app.chat_input[0].set_value("¿Qué corriente da el B2?").run()
+
+    assert not app.exception
+    stream.assert_called_once()
+    request_id = stream.call_args.args[0]["request_id"]
+    assert app.session_state["historial"][0]["meta"]["request_id"] == request_id
+    assert len(app.error) == 1
+    assert request_id in app.error[0].value and "detalle privado" not in app.error[0].value
+    next(boton for boton in app.button if boton.label == "Nueva conversación").click().run()
+    assert not app.error

@@ -223,9 +223,13 @@ def procesar(consulta: str) -> None:
             cerrar_sesion_revocada(exc)
         except Exception:  # noqa: BLE001 — nunca mostrar trazas crudas al usuario (Nielsen 9)
             status.update(label="No se pudo completar la consulta", state="error", expanded=False)
-            st.error("El servicio de IA o la base de datos no respondieron. Tu consulta no se procesó; "
-                     "probá de nuevo en unos minutos. Si persiste, avisá al administrador indicando el id "
-                     f"{estado['request_id']}.")
+            st.session_state.historial.append({
+                "consulta": consulta,
+                "error": "El servicio de IA o la base de datos no respondieron. Tu consulta no se procesó; "
+                         "probá de nuevo en unos minutos. Si persiste, avisá al administrador indicando el id "
+                         f"{estado['request_id']}.",
+                "meta": {"request_id": estado["request_id"]},
+            })
             return
     uso = final.get("uso", [])
     st.session_state.historial.append({
@@ -293,7 +297,10 @@ def app() -> None:
         with st.chat_message("user"):
             st.text(item["consulta"])
         with st.chat_message("assistant"):
-            render_respuesta(item, estados.get(item["meta"]["request_id"]))
+            if item.get("error"):
+                st.error(item["error"])
+            else:
+                render_respuesta(item, estados.get(item["meta"]["request_id"]))
 
     consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS)
     consulta = consulta or st.session_state.pop("pendiente", None)
