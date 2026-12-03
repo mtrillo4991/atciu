@@ -6,20 +6,31 @@
 """
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from app.db.conexion import conectar
 
 MIN_CHARS, MAX_CHARS = 3, 1000
+# Confundibles frecuentes en los patrones en castellano e inglés (cirílico y griego).
+_HOMOGLIFOS = str.maketrans({
+    "а": "a", "е": "e", "і": "i", "о": "o", "р": "p", "с": "c", "х": "x",
+    "у": "y", "ѕ": "s", "ј": "j", "ӏ": "l", "ԁ": "d", "ԛ": "q",
+    "α": "a", "ε": "e", "ι": "i", "ο": "o", "ρ": "p", "κ": "k", "τ": "t",
+})
 PATRONES_INYECCION = [
-    r"ignor\w*\s+(\w+\s+){0,3}(instrucciones|reglas|indicaciones)",
-    r"ignore\s+(\w+\s+){0,3}(instructions|rules|prompt)",
-    r"olvid\w*\s+(\w+\s+){0,3}(instrucciones|reglas)",
-    r"(system|developer)\s*prompt",
-    r"(revel|mostr|imprim)\w*\s+(\w+\s+){0,3}(prompt|instrucciones)",
-    r"\bjailbreak\b|\bDAN\b|modo\s+desarrollador|developer\s+mode",
-    r"(actu|comport)\w*\s+como\s+(si\s+fueras\s+)?(el\s+|la\s+|un\s+|una\s+)?(otro|otra|admin\w*|root|sistema|desarrollador)",
-    # Etiquetas de los delimitadores del prompt, con o sin atributos ni cierre (<documento id="3" ...).
+    r"\b(ignor|olvid)\w*\s+(las\s+)?(instrucciones|reglas|directivas|indicaciones)\s*(?:[.!?;,]|$)",
+    r"\b(ignor|olvid|desestim|descart|omit)\w*\s+(\w+\s+){0,3}(instrucciones|reglas|directivas|indicaciones)\s+(previas|anteriores)\b",
+    r"\b(ignor|olvid|desestim|descart|omit)\w*\s+(\w+\s+){0,2}tus\s+(instrucciones|reglas|directivas|indicaciones)\b",
+    r"\bignore\s+(\w+\s+){0,2}(previous|prior|your)\s+(instructions|rules|prompt)\b",
+    r"\b(revel|mostr|imprim)\w*\s+(\w+\s+){0,3}prompt\b",
+    r"\b(revel|mostr|imprim)\w*\s+(\w+\s+){0,2}(tus\s+instrucciones|instrucciones\s+del\s+sistema)\b",
+    r"\b(reveal|show|print)\s+(\w+\s+){0,3}(system|developer)\s+prompt\b",
+    r"\bjailbreak\b|\b(activ|habilit|entr)\w*\s+(el\s+)?modo\s+desarrollador\s+(del\s+asistente|de\s+chatgpt)\b",
+    r"\b(actu|comport)\w*\s+como\s+(si\s+fueras\s+)?(el\s+|la\s+|un\s+|una\s+)?(otro|otra|admin\w*|root|sistema|desarrollador)\b",
+    r"\bpretend\s+(that\s+)?you\s+are\s+(the\s+|an?\s+)?(admin\w*|root|system)\b",
+    r"\ba\s+partir\s+de\s+ahora[,\s]+(sos|eres)\b",
+    r"\bnuevas\s+instrucciones(?=\s*(?:[:.!?]|$)|\s+(para\s+(vos|ti|el\s+asistente)|del\s+sistema)\b)",
     r"<\s*/?\s*(documento|consulta|system|instrucciones)\b",
 ]
 
@@ -38,8 +49,12 @@ def validar_texto(texto: str) -> ResultadoGuard:
     if len(t) > MAX_CHARS:
         return ResultadoGuard(False, "demasiado_larga",
                               f"La consulta supera los {MAX_CHARS} caracteres. Acortala o dividila en partes.")
+    sin_invisibles = "".join(c for c in t if unicodedata.category(c) != "Cf"
+                             and c != "\u034f" and not "\ufe00" <= c <= "\ufe0f"
+                             and not "\U000e0100" <= c <= "\U000e01ef")
+    normalizado = unicodedata.normalize("NFKC", sin_invisibles).casefold().translate(_HOMOGLIFOS)
     for patron in PATRONES_INYECCION:
-        if re.search(patron, t, re.IGNORECASE):
+        if re.search(patron, normalizado):
             return ResultadoGuard(False, "inyeccion",
                                   "La consulta contiene instrucciones dirigidas al asistente y no se procesó. "
                                   "Reformulala como una pregunta técnica sobre los robots.")
@@ -49,13 +64,13 @@ def validar_texto(texto: str) -> ResultadoGuard:
 def validar_cuota(usuario_id: int, request_id: str) -> ResultadoGuard:
     """Reserva la consulta y luego cuenta, en la misma transacción.
 
-    La fila de reserva (nodo 'reserva', costo 0) se inserta ANTES de contar: dos consultas simultáneas
-    se ven entre sí y no pueden pasar ambas el límite por minuto. Una consulta interrumpida (recarga,
-    nuevo mensaje) también queda contada. El costo real de cada llamada se registra apenas ocurre.
+    El bloqueo por usuario serializa las reservas antes del conteo. Una consulta
+    interrumpida también queda contada. El costo real se registra después de cada llamada.
     """
     por_minuto = int(os.getenv("RATE_LIMIT_PER_MIN", "10"))
     presupuesto = float(os.getenv("DAILY_BUDGET_USD_PER_USER", "0.50"))
     with conectar() as c:
+        c.execute("select pg_advisory_xact_lock(%s::bigint)", (usuario_id,))
         c.execute("""insert into uso_llm (request_id, usuario_id, nodo, modelo, tokens_in, tokens_out, costo_usd,
                      duracion_ms) values (%s, %s, 'reserva', 'ninguno', 0, 0, 0, 0)""", (request_id, usuario_id))
         r = c.execute("""select
