@@ -11,5 +11,6 @@ PRECIOS = {
 
 
 def costo_usd(modelo: str, tokens_in: int, tokens_out: int = 0) -> float:
-    entrada, salida = PRECIOS.get(modelo, (0.0, 0.0))
+    # Modelo desconocido → tarifa más cara de la tabla: el presupuesto diario nunca queda desactivado en silencio.
+    entrada, salida = PRECIOS.get(modelo, max(PRECIOS.values()))
     return (tokens_in * entrada + tokens_out * salida) / 1_000_000

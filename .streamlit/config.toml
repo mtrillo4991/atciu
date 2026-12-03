@@ -4,7 +4,7 @@ primaryColor = "#1f4e79"
 
 [client]
 toolbarMode = "viewer"
-showErrorDetails = false
+showErrorDetails = "none"  # "false" equivale a "stacktrace" en Streamlit ≥1.4x
 
 [server]
 maxUploadSize = 1
