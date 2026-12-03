@@ -1,0 +1,203 @@
+"""ATCIU — interfaz web (Streamlit). Monolito modular: la lógica vive en backend/app (ADR 0001)."""
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
+
+import streamlit as st  # noqa: E402
+
+from app.db.conexion import conectar  # noqa: E402
+from app.graph.consulta import estado_inicial, grafo  # noqa: E402
+from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
+from app.security.hashing import verificar  # noqa: E402
+
+st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
+
+ETIQUETAS_PASO = {
+    "guard_input": "Validando la consulta y la cuota",
+    "clasificar": "Identificando el tema y el robot",
+    "recuperar": "Buscando en la documentación aprobada",
+    "evaluar_evidencia": "Evaluando si la evidencia alcanza",
+    "redactar": "Redactando la respuesta con citas",
+    "verificar_citas": "Verificando que cada cita exista",
+    "respuesta_fija": "Preparando la respuesta",
+    "sin_evidencia": "Informando la falta de evidencia",
+    "finalizar": "Registrando la consulta",
+}
+ROL_LEGIBLE = {"comercial": "Comercial", "ingenieria": "Ingeniería", "admin": "Administración"}
+INTENCION_LEGIBLE = {"comercial_tecnica": "Características de producto", "tecnica": "Especificación técnica",
+                     "desarrollo": "Desarrollo / SDK", "integracion": "Integración de hardware",
+                     "precio": "Precio (fuera de alcance)", "fuera_de_alcance": "Fuera de alcance"}
+EJEMPLOS = ["¿Qué diferencia hay entre el Go2 PRO y el Go2 EDU en desarrollo?",
+            "¿Cuál es la autonomía y la batería del G1?",
+            "¿Cómo hago caminar al B2 desde Python con el SDK?",
+            "¿Qué corriente da la salida de 24 V del B2 y cuál es su pinout?"]
+MAX_INTENTOS_LOGIN = 5
+
+
+# ---------------------------------------------------------------- login
+def login() -> None:
+    st.title("ATCIU")
+    st.caption("Asistente técnico-comercial y de integración Unitree · uso interno")
+    intentos = st.session_state.get("intentos_login", 0)
+    if intentos >= MAX_INTENTOS_LOGIN:
+        st.error("Demasiados intentos fallidos. Recargá la página más tarde.")
+        return
+    with st.form("login"):
+        usuario = st.text_input("Usuario", max_chars=50)
+        clave = st.text_input("Contraseña", type="password", max_chars=100)
+        enviar = st.form_submit_button("Ingresar", type="primary", use_container_width=True)
+    if enviar:
+        fila = None
+        try:
+            with conectar() as c:
+                fila = c.execute("select id, username, nombre, rol::text rol, password_hash from usuarios "
+                                 "where username = %s and activo", (usuario.strip(),)).fetchone()
+        except Exception:  # noqa: BLE001
+            st.error("No se pudo conectar con la base de datos. Probá de nuevo en unos minutos.")
+            return
+        # Mismo mensaje para usuario inexistente o clave incorrecta (no revelar cuál falló).
+        if fila and verificar(clave, fila["password_hash"]):
+            st.session_state.usuario = {k: fila[k] for k in ("id", "username", "nombre", "rol")}
+            st.session_state.historial = []
+            st.session_state.intentos_login = 0
+            st.rerun()
+        else:
+            st.session_state.intentos_login = intentos + 1
+            time.sleep(1)
+            st.error("Usuario o contraseña incorrectos.")
+    st.info("Acceso solo para usuarios autorizados. Esta versión usa documentación pública de Unitree y datos "
+            "ficticios marcados como tales; no contiene información confidencial.")
+
+
+# ---------------------------------------------------------------- render de respuestas
+def render_respuesta(item: dict) -> None:
+    ev_por_id = {e.chunk_id: e for e in item["evidencias"]}
+    orden = {cid: i + 1 for i, cid in enumerate(item["citas"])}
+
+    def reemplazar(m):
+        cid = int(m.group(1))
+        return f" **[{orden[cid]}]**" if cid in orden else ""
+
+    texto = re.sub(r"\s*\[c:(\d+)\]", reemplazar, item["respuesta"] or "")
+    estado = item["estado"]
+    if estado == "failed":
+        st.warning(texto)
+        return
+    if estado in ("data_insufficient", "needs_evidence"):
+        st.warning(texto)
+    else:
+        st.markdown(texto)
+    for adv in item["advertencias"]:
+        st.caption("⚠️ " + re.sub(r"\s*\[c:\d+\]", "", adv))
+    if item["citas"]:
+        with st.expander(f"Fuentes citadas ({len(item['citas'])})", expanded=False):
+            for cid in item["citas"]:
+                e = ev_por_id.get(cid)
+                if not e:
+                    continue
+                marcas = []
+                if e.es_secundaria:
+                    marcas.append("fuente secundaria")
+                if e.origen == "sintetico":
+                    marcas.append("dato ficticio")
+                if e.nivel_acceso != "publico":
+                    marcas.append("interno")
+                sufijo = f" · _{', '.join(marcas)}_" if marcas else ""
+                enlace = f" · [abrir]({e.url})" if e.url else ""
+                st.markdown(f"**[{orden[cid]}] {e.fuente_id}** — {e.titulo} · {e.seccion or ''}{sufijo}{enlace}")
+                st.code(e.contenido.split("\n", 1)[-1][:700], language=None, wrap_lines=True)
+    elif item["evidencias"] and estado == "needs_evidence":
+        with st.expander("Fuentes encontradas"):
+            for e in item["evidencias"][:6]:
+                st.markdown(f"- **{e.fuente_id}** — {e.titulo} · {e.seccion or ''}")
+    meta = item["meta"]
+    st.caption(f"{meta['intencion']} · {meta['ms'] / 1000:.1f} s · {meta['tokens']} tokens · "
+               f"USD {meta['costo']:.4f} · id {meta['request_id']}")
+
+
+# ---------------------------------------------------------------- consulta
+def procesar(consulta: str) -> None:
+    usuario = st.session_state.usuario
+    estado = estado_inicial(consulta, {k: usuario[k] for k in ("id", "username", "rol")})
+    final: dict = dict(estado)
+    t0 = time.perf_counter()
+    with st.status("Procesando la consulta…", expanded=True) as status:
+        try:
+            for actualizacion in grafo().stream(estado, stream_mode="updates"):
+                for nodo, cambios in actualizacion.items():
+                    st.write("✓ " + ETIQUETAS_PASO.get(nodo, nodo))
+                    for k, v in (cambios or {}).items():
+                        final[k] = final.get(k, []) + v if k in ("uso", "pasos") else v
+            status.update(label="Consulta procesada", state="complete", expanded=False)
+        except Exception:  # noqa: BLE001 — nunca mostrar trazas crudas al usuario (Nielsen 9)
+            status.update(label="No se pudo completar la consulta", state="error", expanded=False)
+            st.error("El servicio de IA o la base de datos no respondieron. Tu consulta no se procesó; "
+                     "probá de nuevo en unos minutos. Si persiste, avisá al administrador indicando el id "
+                     f"{estado['request_id']}.")
+            return
+    uso = final.get("uso", [])
+    st.session_state.historial.append({
+        "consulta": consulta, "respuesta": final.get("respuesta", ""), "estado": final.get("estado", "completed"),
+        "citas": final.get("citas", []), "advertencias": final.get("advertencias", []),
+        "evidencias": final.get("evidencias", []),
+        "meta": {"request_id": estado["request_id"],
+                 "intencion": INTENCION_LEGIBLE.get((final.get("clasificacion") or {}).get("intencion"), "Consulta bloqueada"),
+                 "ms": int((time.perf_counter() - t0) * 1000),
+                 "tokens": sum(u.tokens_in + u.tokens_out for u in uso), "costo": sum(u.costo_usd for u in uso)},
+    })
+
+
+def app() -> None:
+    usuario = st.session_state.usuario
+    with st.sidebar:
+        st.markdown(f"**{usuario['nombre']}**  \nRol: {ROL_LEGIBLE.get(usuario['rol'], usuario['rol'])}")
+        if st.button("Nueva conversación", use_container_width=True):
+            st.session_state.historial = []
+            st.rerun()
+        if st.button("Cerrar sesión", use_container_width=True):
+            st.session_state.clear()
+            st.rerun()
+        st.divider()
+        st.caption("ATCIU responde con documentación aprobada y cita cada dato. No aprueba conexiones de "
+                   "hardware ni responde precios.")
+        st.caption("Datos marcados como *ficticio* son sintéticos (trabajo académico).")
+
+    st.title("ATCIU")
+    st.caption("Consultas técnicas sobre robots Unitree: especificaciones, interfaces, SDK e integraciones.")
+
+    if not st.session_state.historial:
+        st.markdown("**Ejemplos de consulta:**")
+        cols = st.columns(2)
+        for i, ej in enumerate(EJEMPLOS):
+            if cols[i % 2].button(ej, key=f"ej{i}", use_container_width=True):
+                st.session_state.pendiente = ej
+                st.rerun()
+
+    for item in st.session_state.historial:
+        with st.chat_message("user"):
+            st.markdown(item["consulta"])
+        with st.chat_message("assistant"):
+            render_respuesta(item)
+
+    consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS)
+    consulta = consulta or st.session_state.pop("pendiente", None)
+    if consulta:
+        # Prevención de errores (Nielsen 5): validación local antes de gastar tokens.
+        v = validar_texto(consulta)
+        with st.chat_message("user"):
+            st.markdown(consulta)
+        with st.chat_message("assistant"):
+            if not v.permitido and v.motivo in ("vacia", "demasiado_larga"):
+                st.warning(v.mensaje_usuario)
+                return
+            procesar(consulta)
+        st.rerun()
+
+
+if "usuario" not in st.session_state:
+    login()
+else:
+    app()
