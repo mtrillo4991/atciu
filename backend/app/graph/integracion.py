@@ -45,7 +45,7 @@ FUENTES_ROBOT = {"F01", "F02", "F03", "F04", "F05", "F06", "F07",
 CANTIDADES = dict(zip("un una uno dos tres cuatro cinco seis siete ocho nueve diez".split(),
                       (1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
 CANTIDAD = r"(?<![\w.,])(" + "|".join(CANTIDADES) + r"|[1-9][0-9]{0,2})"
-TIPO_CARGA = r"(?:componentes?|balizas?|sensores?|tiras?|luces|m[oó]dulos?|cargas?|unidades?)"
+TIPO_CARGA = r"(?:componentes?|balizas?|sensor(?:es)?|tiras?|luces|m[oó]dulos?|cargas?|unidades?)"
 
 
 def _normalizar(texto):
@@ -96,18 +96,17 @@ def filtrar_extraccion(salida: Extraccion, evidencias, consulta: str) -> list[di
                 continue
             fin_anterior = fin
             if len(candidatos) != 1:
-                seleccionadas.append({})
                 continue
             cargas, cantidad = candidatos[0]
             if cantidad is None and len(menciones) == 1:
                 cantidad = _cantidad(texto, TIPO_CARGA)
             cantidad = cantidad or 1
-            seleccionadas.extend(cargas[:cantidad] + [{}] * max(0, cantidad - len(cargas)))
+            seleccionadas.extend(cargas[:cantidad])
         return seleccionadas
     if len(grupos) == 1:
         cargas = next(iter(grupos.values()))
         cantidad = _cantidad(texto, TIPO_CARGA) or 1
-        return cargas[:cantidad] + [{}] * max(0, cantidad - len(cargas))
+        return cargas[:cantidad]
     return []
 
 
@@ -221,8 +220,25 @@ def resolver_datos(consulta: str, variantes: list[str], parametros: list[dict], 
             corriente_total=dato("corriente_total_a", fuente_g), corriente_por_puerto=dato("corriente_max_a", fuente_i),
             limite_por_puerto="usb" in f["nombre"].casefold(), compartido_con=f["compartido_con"],
         )
+    # Contar las cantidades explícitas aunque A4 no haya extraído ninguna carga.
+    modelos = {
+        (_normalizar(d.get("fabricante", {}).get("valor", "")),
+         re.split(r" *\(", _normalizar(d["part_number"]["valor"]), maxsplit=1)[0])
+        for d in parametros if d.get("part_number")
+    }
+    identificadores = []
+    for marca, modelo in sorted(modelos, key=lambda par: (-len(par[1]), par)):
+        if modelo:
+            patron_modelo = r"\s*".join(map(re.escape, modelo.split()))
+            identificadores.append(rf"(?:{re.escape(marca)}\s+)?{patron_modelo}" if marca else patron_modelo)
+    alternativas = "|".join([*identificadores, TIPO_CARGA])
+    patron = rf"{CANTIDAD}\s+(?:{alternativas})(?!\w)"
+    cantidades = re.findall(patron, _normalizar(consulta))
+    solicitadas = sum(int(v) if v.isdecimal() else CANTIDADES[v] for v in cantidades)
+    identificadas = sum(not componente["faltantes"] for componente in catalogo)
     return {
         "interfaz": interfaz, "interfaz_id": fila_interfaz["id"] if fila_interfaz else None,
         "nombre_interfaz": fila_interfaz["nombre"] if fila_interfaz else None,
         "cargas": cargas, "catalogo": catalogo,
+        "faltan_cargas": identificadas < max(1, solicitadas, len(parametros)),
     }

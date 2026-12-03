@@ -58,7 +58,8 @@ def _chequeo(regla, entradas, prueba, faltantes=(), **parametros):
     return {"regla": regla, "parametros": parametros, "resultado": resultado, "faltantes": faltantes}
 
 
-def evaluar(interfaz: Alimentacion, cargas: list[Carga], fraccion_utilizable: float = 0.8) -> list[dict]:
+def evaluar(interfaz: Alimentacion, cargas: list[Carga], fraccion_utilizable: float = 0.8,
+            *, faltan_cargas: bool = False) -> list[dict]:
     """Suma las cargas nuevas de la interfaz y las asignadas en el grupo completo.
 
     El consumo ya asignado al puerto, si se informa, debe estar incluido en el del grupo.
@@ -66,10 +67,9 @@ def evaluar(interfaz: Alimentacion, cargas: list[Carga], fraccion_utilizable: fl
     margen = Dato(fraccion_utilizable, "política de evaluación")
     if not 0 < (_numero(margen) or 0) <= 1:
         raise ValueError("La fracción utilizable debe estar entre 0 (excluido) y 1.")
-    if not cargas:
-        return [_chequeo("tension_en_rango", {}, None, ["componentes"])]
-
-    chequeos = []
+    chequeos = [] if cargas else [_chequeo("tension_en_rango", {}, None, ["componentes"])]
+    if not cargas and not faltan_cargas:
+        return chequeos
     corrientes = {}
     for i, carga in enumerate(cargas, 1):
         tension_min, tension_max = interfaz.tension_min, interfaz.tension_max
@@ -122,6 +122,24 @@ def evaluar(interfaz: Alimentacion, cargas: list[Carga], fraccion_utilizable: fl
                                  lambda v: sum(v[k] for k in entradas if k != "corriente_por_puerto")
                                  <= v["corriente_por_puerto"],
                                  faltantes_puerto, componentes=referencias))
+    hay_tipica_sin_maxima = any(c.corriente_max is None and c.corriente_tip is not None for c in cargas)
+    for chequeo in chequeos:
+        if chequeo["regla"] not in ("corriente_grupo", "corriente_puerto"):
+            continue
+        if faltan_cargas:
+            chequeo["resultado"] = "data_insufficient"
+            chequeo["faltantes"].append("consumo de todas las cargas solicitadas")
+        elif hay_tipica_sin_maxima and chequeo["resultado"] != "incompatible":
+            es_grupo = chequeo["regla"] == "corriente_grupo"
+            limite = _numero(interfaz.corriente_total if es_grupo else interfaz.corriente_por_puerto)
+            consumo = sum(_numero(dato) or 0 for dato, _ in corrientes.values())
+            consumo += _numero(asignada if es_grupo else asignada_puerto) or 0
+            if limite is not None and consumo > limite * (_numero(margen) if es_grupo else 1):
+                chequeo["resultado"] = "incompatible"
+                chequeo["faltantes"] = []
+            else:
+                chequeo["resultado"] = "data_insufficient"
+                chequeo["faltantes"].append("corriente máxima del componente")
     return chequeos
 
 

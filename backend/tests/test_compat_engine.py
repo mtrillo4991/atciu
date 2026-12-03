@@ -43,7 +43,8 @@ def test_maxima_prevalece_y_tipica_queda_identificada():
     carga = replace(CARGA, corriente_max=d(9), corriente_tip=d(1))
     assert chequeo(GRUPO, [carga], "corriente_grupo")["resultado"] == "incompatible"
     control = chequeo(GRUPO, [replace(carga, corriente_max=None)], "corriente_grupo")
-    assert control["resultado"] == "compatible"
+    assert control["resultado"] == "data_insufficient"
+    assert control["faltantes"] == ["corriente máxima del componente"]
     assert control["parametros"]["carga_1_tipica"] == {"valor": 1, "unidad": "A", "fuente": "ficha"}
 
 
@@ -119,3 +120,18 @@ def test_usb_consumo_del_puerto_es_indeterminado_si_solo_hay_total_asignado():
     control = chequeo(interfaz, [carga], "corriente_puerto")
     assert control["resultado"] == "data_insufficient"
     assert control["faltantes"] == ["corriente_asignada_puerto"]
+
+
+@pytest.mark.parametrize("tipica,grupo,puerto", [
+    (1.0, "data_insufficient", "data_insufficient"),
+    (1.5, "data_insufficient", "data_insufficient"),
+    (2.0, "data_insufficient", "incompatible"),
+    (9.0, "incompatible", "incompatible"),
+])
+def test_tipica_sin_maxima_solo_permite_descartar(tipica, grupo, puerto):
+    alimentacion = replace(GRUPO, corriente_por_puerto=d(1.5), compartido_con="procesador")
+    carga = replace(CARGA, corriente_max=None, corriente_tip=d(tipica))
+    for regla, esperado in (("corriente_grupo", grupo), ("corriente_puerto", puerto)):
+        control = chequeo(alimentacion, [carga], regla)
+        assert control["resultado"] == esperado
+        assert ("corriente máxima del componente" in control["faltantes"]) == (esperado == "data_insufficient")
