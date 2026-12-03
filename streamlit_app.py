@@ -8,14 +8,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 
 import streamlit as st  # noqa: E402
 
-from app.db.conexion import conectar  # noqa: E402
 from app.graph.aprobacion import decidir, estados_propios, pendientes  # noqa: E402
 from app.graph.consulta import estado_inicial, grafo  # noqa: E402
 from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
-from app.security.hashing import HASH_SENUELO, verificar  # noqa: E402
+from app.security.autenticacion import MENSAJE_LOGIN, SesionRevocada, autenticar, validar_sesion  # noqa: E402
+from app.security.markdown_seguro import markdown_seguro  # noqa: E402
 from app.security.rbac import puede_aprobar  # noqa: E402
-
-st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
 
 ETIQUETAS_PASO = {
     "guard_input": "Validando la consulta y la cuota",
@@ -39,7 +37,6 @@ EJEMPLOS = ["¿Qué diferencia hay entre el Go2 PRO y el Go2 EDU en desarrollo?"
             "¿Cuál es la autonomía y la batería del G1?",
             "¿Cómo hago caminar al B2 desde Python con el SDK?",
             "¿Qué corriente da la salida de 24 V del B2 y cuál es su pinout?"]
-MAX_INTENTOS_LOGIN = 5
 RESULTADO_CHEQUEO = {"compatible": "✓ Compatible", "incompatible": "✕ Incompatible",
                      "data_insufficient": "⚠ Datos insuficientes"}
 
@@ -48,34 +45,24 @@ RESULTADO_CHEQUEO = {"compatible": "✓ Compatible", "incompatible": "✕ Incomp
 def login() -> None:
     st.title("ATCIU")
     st.caption("Asistente técnico-comercial y de integración Unitree · uso interno")
-    intentos = st.session_state.get("intentos_login", 0)
-    if intentos >= MAX_INTENTOS_LOGIN:
-        st.error("Demasiados intentos fallidos. Recargá la página más tarde.")
-        return
+    if mensaje := st.session_state.pop("sesion_revocada", None):
+        st.warning(mensaje)
     with st.form("login"):
         usuario = st.text_input("Usuario", max_chars=50)
         clave = st.text_input("Contraseña", type="password", max_chars=100)
         enviar = st.form_submit_button("Ingresar", type="primary", width="stretch")
     if enviar:
-        fila = None
         try:
-            with conectar() as c:
-                fila = c.execute("select id, username, nombre, rol::text rol, password_hash from usuarios "
-                                 "where username = %s and activo", (usuario.strip(),)).fetchone()
+            sesion = autenticar(usuario, clave)
         except Exception:  # noqa: BLE001
             st.error("No se pudo conectar con la base de datos. Probá de nuevo en unos minutos.")
             return
-        # Mismo mensaje para usuario inexistente o clave incorrecta (no revelar cuál falló).
-        ok = verificar(clave, fila["password_hash"] if fila else HASH_SENUELO)  # mismo costo exista o no
-        if fila and ok:
-            st.session_state.usuario = {k: fila[k] for k in ("id", "username", "nombre", "rol")}
+        if sesion:
+            st.session_state.usuario = sesion
             st.session_state.historial = []
-            st.session_state.intentos_login = 0
             st.rerun()
-        else:
-            st.session_state.intentos_login = intentos + 1
-            time.sleep(1)
-            st.error("Usuario o contraseña incorrectos.")
+        time.sleep(1)
+        st.error(MENSAJE_LOGIN)
     st.info("Acceso solo para usuarios autorizados. Esta versión usa documentación pública de Unitree y datos "
             "ficticios marcados como tales; no contiene información confidencial.")
 
@@ -105,12 +92,20 @@ def render_chequeos(chequeos, resultado):
         st.dataframe(filas, hide_index=True, width="stretch")
 
 
+def cerrar_sesion_revocada(exc: SesionRevocada) -> None:
+    st.session_state.clear()
+    st.session_state.sesion_revocada = str(exc)
+    st.rerun()
+
+
 def revisiones_pendientes(usuario):
     st.title("Revisiones pendientes")
     if mensaje := st.session_state.pop("revision_registrada", None):
         st.success(mensaje)
     try:
         tareas = pendientes(usuario)
+    except SesionRevocada as exc:
+        cerrar_sesion_revocada(exc)
     except PermissionError as exc:
         st.error(str(exc))
         return
@@ -143,6 +138,8 @@ def revisiones_pendientes(usuario):
                 try:
                     decidir(tid, usuario, "approve" if aprobar else "reject", comentario, clave,
                              version_informe=version)
+                except SesionRevocada as exc:
+                    cerrar_sesion_revocada(exc)
                 except (ValueError, PermissionError) as exc:
                     st.error(str(exc))
                 except Exception:  # noqa: BLE001
@@ -158,9 +155,10 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
 
     def reemplazar(m):
         cid = int(m.group(1))
-        return f" **[{orden[cid]}]**" if cid in orden else ""
+        return f" **\\[{orden[cid]}\\]**" if cid in orden else ""
 
-    texto = re.sub(r"\s*\[c:(\d+)\]", reemplazar, item["respuesta"] or "")
+    # Primero se escapa la salida del LLM (sin imágenes ni enlaces) y después se insertan las citas.
+    texto = re.sub(r"\s*\\\[c:(\d+)\\\]", reemplazar, markdown_seguro(item["respuesta"]))
     estado = estado_actual or item["estado"]
     if estado == "failed":
         st.warning(texto)
@@ -180,7 +178,7 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
     else:
         st.markdown(texto)
     for adv in item["advertencias"]:
-        st.caption("⚠️ " + re.sub(r"\s*\[c:\d+\]", "", adv))
+        st.caption("⚠️ " + markdown_seguro(re.sub(r"\s*\[c:\d+\]", "", adv)))
     if item["citas"]:
         with st.expander(f"Fuentes citadas ({len(item['citas'])})", expanded=False):
             for cid in item["citas"]:
@@ -221,6 +219,8 @@ def procesar(consulta: str) -> None:
                     for k, v in (cambios or {}).items():
                         final[k] = final.get(k, []) + v if k in ("uso", "pasos") else v
             status.update(label="Consulta procesada", state="complete", expanded=False)
+        except SesionRevocada as exc:
+            cerrar_sesion_revocada(exc)
         except Exception:  # noqa: BLE001 — nunca mostrar trazas crudas al usuario (Nielsen 9)
             status.update(label="No se pudo completar la consulta", state="error", expanded=False)
             st.error("El servicio de IA o la base de datos no respondieron. Tu consulta no se procesó; "
@@ -243,6 +243,13 @@ def procesar(consulta: str) -> None:
 
 def app() -> None:
     usuario = st.session_state.usuario
+    try:
+        validar_sesion(usuario)
+    except SesionRevocada as exc:
+        cerrar_sesion_revocada(exc)
+    except Exception:  # noqa: BLE001
+        st.error("No se pudo verificar tu sesión. Probá de nuevo en unos minutos.")
+        return
     pagina = "Consulta"
     with st.sidebar:
         if puede_aprobar(usuario["rol"]):
@@ -284,7 +291,7 @@ def app() -> None:
             st.warning("No se pudo actualizar el estado de las revisiones.")
     for item in historial:
         with st.chat_message("user"):
-            st.markdown(item["consulta"])
+            st.text(item["consulta"])
         with st.chat_message("assistant"):
             render_respuesta(item, estados.get(item["meta"]["request_id"]))
 
@@ -294,7 +301,7 @@ def app() -> None:
         # Prevención de errores (Nielsen 5): validación local antes de gastar tokens.
         v = validar_texto(consulta)
         with st.chat_message("user"):
-            st.markdown(consulta)
+            st.text(consulta)
         with st.chat_message("assistant"):
             if not v.permitido and v.motivo in ("vacia", "demasiado_larga"):
                 st.warning(v.mensaje_usuario)
@@ -303,7 +310,9 @@ def app() -> None:
         st.rerun()
 
 
-if "usuario" not in st.session_state:
-    login()
-else:
-    app()
+if __name__ == "__main__":
+    st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
+    if "usuario" not in st.session_state:
+        login()
+    else:
+        app()
