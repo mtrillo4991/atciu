@@ -37,6 +37,12 @@ class Uso:
     duracion_ms: int
 
 
+class SalidaInvalida(ValueError):
+    def __init__(self, nodo: str, uso: Uso | None):
+        super().__init__(f"{nodo}: el modelo no devolvió una salida válida")
+        self.uso = uso
+
+
 def estructurado(nodo: str, sistema: str, usuario: str, esquema: type[BaseModel], request_id: str,
                  esfuerzo: str = "low") -> tuple[BaseModel, Uso]:
     t0 = time.perf_counter()
@@ -48,10 +54,14 @@ def estructurado(nodo: str, sistema: str, usuario: str, esquema: type[BaseModel]
         max_output_tokens=int(os.getenv("MAX_OUTPUT_TOKENS", "4000")),
     )
     ms = int((time.perf_counter() - t0) * 1000)
-    uso = Uso(nodo, modelo(), r.usage.input_tokens, r.usage.output_tokens,
-              costo_usd(modelo(), r.usage.input_tokens, r.usage.output_tokens), ms)
-    log_evento(evento="llm", request_id=request_id, nodo=nodo, modelo=uso.modelo, tokens_in=uso.tokens_in,
-               tokens_out=uso.tokens_out, costo_usd=round(uso.costo_usd, 6), duracion_ms=ms)
+    uso = None
+    if r.usage is not None:
+        tokens_in, tokens_out = r.usage.input_tokens, r.usage.output_tokens
+        uso = Uso(nodo, modelo(), tokens_in, tokens_out, costo_usd(modelo(), tokens_in, tokens_out), ms)
+        log_evento(evento="llm", request_id=request_id, nodo=nodo, modelo=uso.modelo, tokens_in=tokens_in,
+                   tokens_out=tokens_out, costo_usd=round(uso.costo_usd, 6), duracion_ms=ms)
     if r.output_parsed is None:
-        raise ValueError(f"{nodo}: el modelo no devolvió una salida válida")
+        raise SalidaInvalida(nodo, uso)
+    if uso is None:
+        raise ValueError(f"{nodo}: el proveedor no informó el consumo")
     return r.output_parsed, uso

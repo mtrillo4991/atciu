@@ -1,4 +1,7 @@
 """Tests del grafo de consulta sin llamadas pagas: el LLM, la búsqueda y la persistencia se simulan."""
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 
 import app.graph.consulta as gc
@@ -209,11 +212,13 @@ def test_h07_deja_pasar_compatibilidad_del_sdk_con_ros(entorno):
     assert llamadas.count("redactar") == 1
 
 
-def test_integracion_depura_citas_y_limita_contexto_de_a4(entorno, monkeypatch):
+@pytest.mark.parametrize("corregida", [True, False])
+def test_integracion_reintenta_citas_y_limita_contexto_de_a4(entorno, monkeypatch, corregida):
     r, llamadas = entorno
     r.update(clasificar={**CLASIF, "intencion": "integracion"},
-             redactar={"respuesta": "El grupo está documentado [c:1] [c:999].",
-                       "advertencias": ["Consultar la tabla [c:888]."]})
+             redactar=[{"respuesta": "El grupo está documentado [c:1] [c:999].", "advertencias": []},
+                       {"respuesta": "El grupo está documentado [c:1].",
+                        "advertencias": [] if corregida else ["Consultar la tabla [c:888]."]}])
     monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([_ev(i) for i in range(1, 9)], 0))
     falso_llm = gc.llm.estructurado
 
@@ -228,6 +233,29 @@ def test_integracion_depura_citas_y_limita_contexto_de_a4(entorno, monkeypatch):
 
     monkeypatch.setattr(gc.llm, "estructurado", comprobar)
     out = _correr("¿Puedo alimentar una baliza con el B2?")
-    assert out["estado"] == "pending_review" and out["citas"] == [1]
+    assert out["estado"] == "pending_review"
+    assert out["citas"] == ([1] if corregida else [])
     assert "[c:999]" not in out["respuesta"] and "[c:888]" not in " ".join(out["advertencias"])
-    assert llamadas.count("redactar") == 1
+    assert llamadas.count("redactar") == 2
+
+
+@pytest.mark.parametrize("con_uso", [True, False])
+def test_registra_uso_de_respuesta_invalida_antes_de_propagar(monkeypatch, con_uso):
+    usage = SimpleNamespace(input_tokens=21, output_tokens=8) if con_uso else None
+    parse = Mock(return_value=SimpleNamespace(output_parsed=None, usage=usage))
+    monkeypatch.setattr(gc.llm, "cliente", lambda: SimpleNamespace(responses=SimpleNamespace(parse=parse)))
+    monkeypatch.setenv("LLM_MODEL", "gpt-5.4-mini")
+    registrar = Mock()
+    monkeypatch.setattr(gc, "registrar_uso", registrar)
+    estado = gc.estado_inicial("¿Qué corriente da el B2?", USUARIO)
+
+    with pytest.raises(gc.llm.SalidaInvalida) as error:
+        gc.clasificar(estado)
+    parse.assert_called_once()
+    if con_uso:
+        uso = error.value.uso
+        registrar.assert_called_once_with(estado, [uso])
+        assert (uso.nodo, uso.tokens_in, uso.tokens_out) == ("clasificar", 21, 8)
+        assert uso.costo_usd == pytest.approx((21 * 0.75 + 8 * 4.50) / 1_000_000)
+    else:
+        registrar.assert_not_called()

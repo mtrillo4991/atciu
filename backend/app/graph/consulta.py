@@ -102,6 +102,15 @@ def registrar_uso(e: Estado, usos: list) -> list:
     return usos
 
 
+def _estructurado(e: Estado, *args, **kwargs):
+    try:
+        return llm.estructurado(*args, **kwargs)
+    except llm.SalidaInvalida as exc:
+        if exc.uso is not None:
+            registrar_uso(e, [exc.uso])
+        raise
+
+
 # ---------------------------------------------------------------- nodos
 def guard_input(e: Estado) -> Estado:
     t0 = time.perf_counter()
@@ -118,7 +127,7 @@ def guard_input(e: Estado) -> Estado:
 
 def clasificar(e: Estado) -> Estado:
     t0 = time.perf_counter()
-    salida, uso = llm.estructurado("clasificar", prompts.CLASIFICADOR.format(codigos=", ".join(CODIGOS_VARIANTE)),
+    salida, uso = _estructurado(e, "clasificar", prompts.CLASIFICADOR.format(codigos=", ".join(CODIGOS_VARIANTE)),
                                    f"<consulta>\n{e['consulta']}\n</consulta>", Clasificacion, e["request_id"])
     return {"clasificacion": salida.model_dump(), "uso": registrar_uso(e, [uso]), "pasos": _paso("clasificar", t0)}
 
@@ -146,8 +155,8 @@ def evaluar_evidencia(e: Estado) -> Estado:
     if not e["evidencias"]:
         return {"evaluacion": {"ids_relevantes": [], "suficiente": False, "faltante": "No se encontraron documentos."},
                 "pasos": _paso("evaluar_evidencia", t0)}
-    salida, uso = llm.estructurado(
-        "evaluar_evidencia", prompts.EVALUADOR,
+    salida, uso = _estructurado(
+        e, "evaluar_evidencia", prompts.EVALUADOR,
         f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(e['evidencias'])}",
         EvaluacionEvidencia, e["request_id"])
     validos = {ev.chunk_id for ev in e["evidencias"]}
@@ -171,7 +180,8 @@ def extraer_parametros(e: Estado) -> Estado:
                "evaluacion": {"ids_relevantes": [ev.chunk_id for ev in evidencias]}}
     if evidencias:
         evidencias_a4 = evidencias[:6]
-        salida, uso = llm.estructurado(
+        salida, uso = _estructurado(
+            e,
             "extraer_parametros", prompts.EXTRACTOR_INTEGRACION,
             f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(evidencias_a4)}",
             Extraccion, e["request_id"])
@@ -190,7 +200,7 @@ def resolver_robot(e: Estado) -> Estado:
 def compat_engine(e: Estado) -> Estado:
     t0 = time.perf_counter()
     datos = e["datos_integracion"]
-    chequeos = evaluar(datos["interfaz"], datos["cargas"])
+    chequeos = evaluar(datos["interfaz"], datos["cargas"], faltan_cargas=datos.get("faltan_cargas", False))
     if not datos["interfaz_id"]:
         chequeos.append({"regla": "identificar_interfaz", "parametros": {},
                          "resultado": "data_insufficient", "faltantes": ["interfaz y variante inequívocas"]})
@@ -231,8 +241,8 @@ def redactar(e: Estado) -> Estado:
     if e.get("error_citas"):
         correccion = (f"\n\nTu respuesta anterior fue rechazada por el verificador: {e['error_citas']}. "
                       "Usá únicamente citas de los fragmentos provistos y evitá afirmaciones de aptitud.")
-    salida, uso = llm.estructurado(
-        "redactar", prompts.REDACTOR + (prompts.REDACTOR_INTEGRACION if integracion else ""),
+    salida, uso = _estructurado(
+        e, "redactar", prompts.REDACTOR + (prompts.REDACTOR_INTEGRACION if integracion else ""),
         f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(usadas)}{informe}{correccion}",
         Redaccion, e["request_id"], esfuerzo="low")
     advertencias = list(salida.advertencias)
@@ -259,13 +269,6 @@ def verificar_citas(e: Estado) -> Estado:
     citas_advertencias = {int(x) for a in advertencias for x in patron_cita.findall(a)}
     invalidas = sorted((citas | citas_advertencias) - validos)
     aptitud = afirma_aptitud(e["respuesta"], *advertencias, integracion=integracion)
-    if integracion and not aptitud and invalidas and citas & validos:
-        def depurar(texto):
-            return patron_cita.sub(lambda m: m[0] if int(m[1]) in validos else "", texto)
-
-        return {"estado": estado_valido, "respuesta": depurar(e["respuesta"]),
-                "advertencias": [depurar(a) for a in e.get("advertencias", [])],
-                "citas": sorted(citas & validos), "error_citas": "", "pasos": _paso("verificar_citas", t0)}
     if aptitud:
         error = "la redacción afirma aptitud sin una evaluación compatible aprobada por ingeniería"
     elif not citas and (not integracion or validos):
@@ -279,9 +282,14 @@ def verificar_citas(e: Estado) -> Estado:
         respuesta = ("La redacción automática no pasó la verificación. Revisá las fuentes disponibles." if aptitud
                      else "No pude generar una respuesta con citas verificables. Revisá directamente las fuentes "
                           "encontradas, listadas debajo.")
+        advertencias_fallback = []
+        if integracion:
+            advertencias_fallback = [prompts.AVISO_INTEGRACION]
+        elif not aptitud:
+            advertencias_fallback = [a for a in advertencias
+                                     if {int(x) for x in patron_cita.findall(a)} <= validos]
         return {"estado": "pending_review" if integracion else "needs_evidence", "citas": [],
-                "error_citas": error, "advertencias": ([prompts.AVISO_INTEGRACION] if integracion
-                                                       else [] if aptitud else advertencias),
+                "error_citas": error, "advertencias": advertencias_fallback,
                 "respuesta": respuesta, "pasos": _paso("verificar_citas", t0)}
     return {"error_citas": error, "pasos": _paso("verificar_citas", t0)}
 
