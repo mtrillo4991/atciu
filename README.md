@@ -7,7 +7,7 @@ Plataforma interna (caso académico) para el Área de Robótica de Cygnus Electr
 
 | Recurso | Enlace |
 |---|---|
-| Aplicación en vivo | https://atciu-cygnus.streamlit.app (requiere usuario; credenciales de prueba en la entrega) |
+| Aplicación en vivo | https://atciu-cygnus.streamlit.app (requiere usuario; credenciales demo por canal privado) |
 | Repositorio | https://github.com/mtrillo4991/atciu |
 | Arquitectura y UML | [docs/arquitectura/](docs/arquitectura/) |
 | Revisión de seguridad (OWASP) | [docs/seguridad/revision-pre-deploy.md](docs/seguridad/revision-pre-deploy.md) |
@@ -21,14 +21,29 @@ La IA interpreta, busca y redacta. Los cálculos de compatibilidad, los permisos
 ## Estructura
 
 ```
-backend/app/   FastAPI + LangGraph (api, graph, rules, rag, tools, security, db, observability)
-backend/tests/ tests (LLM simulado, sin gastar tokens)
-frontend/      interfaz web
-data/seed/     catálogo sintético y documentos públicos
-docs/          plan, arquitectura, ADRs, registro de co-work, evidencia, UX, seguridad, IA local
+streamlit_app.py  Entrada de la app, chat, login y revisión de informes
+backend/app/      Grafo LangGraph, reglas eléctricas, RAG, seguridad, DB y observabilidad
+backend/tests/    Pruebas offline y pruebas de integración con DB en un directorio aparte
+scripts/          Migraciones, ingesta, gestión de usuarios y benchmark de IA local
+data/seed/docs/   Documentos sintéticos de ejemplo
+docs/             Plan, arquitectura, ADR, evidencia, UX, seguridad e IA local
+.github/workflows/  CI con pruebas offline y detección de secretos
 ```
 
-Ver [docs/PLAN.md](docs/PLAN.md).
+`frontend/`, `backend/app/api/` y `backend/app/tools/` son directorios reservados. El MVP usa Streamlit. FastAPI, Next.js y LangSmith quedan fuera del stack desplegado. Ollama se usa en el benchmark de IA local. El control de presupuesto corre dentro de `guard_input`. El cronograma original y el estado al 3/12 están en el [plan](docs/PLAN.md).
+
+## Para el corrector
+
+1. Abrí la aplicación en vivo. Si Streamlit Cloud muestra una pantalla de hibernación, pulsá el botón para despertar la app («Yes, get this app back up!» si aparece en inglés) y esperá hasta que se muestre el login.
+2. Ingresá con las credenciales demo entregadas por canal privado. Cinco intentos fallidos en una ventana de 15 minutos bloquean el acceso para ese usuario hasta que salgan suficientes fallos de la ventana. Recargar o abrir otra pestaña conserva el conteo.
+3. Probá estas consultas y compará el resultado.
+
+| Consulta | Resultado esperado |
+|---|---|
+| ¿Cuál es la autonomía y la capacidad de la batería del Unitree G1? | Aproximadamente 2 horas y 9.000 mAh, con citas que podés abrir en **Fuentes citadas**. |
+| ¿Cuánto cuesta el Go2 X? | Respuesta fija que indica que los precios quedan fuera del alcance y deriva al responsable comercial. |
+
+Para reportar un problema, copiá el identificador que aparece al pie de la respuesta o en el mensaje de error y enviáselo al responsable de la entrega junto con la consulta y la hora aproximada. Los errores incluyen el `request_id` con prefijo `CON-`. Los informes de integración muestran el ID de tarea con prefijo `INT-`.
 
 ## Configuración local
 
