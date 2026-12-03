@@ -9,9 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 import streamlit as st  # noqa: E402
 
 from app.db.conexion import conectar  # noqa: E402
+from app.graph.aprobacion import decidir, estados_propios, pendientes  # noqa: E402
 from app.graph.consulta import estado_inicial, grafo  # noqa: E402
 from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
 from app.security.hashing import HASH_SENUELO, verificar  # noqa: E402
+from app.security.rbac import puede_aprobar  # noqa: E402
 
 st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
 
@@ -19,6 +21,9 @@ ETIQUETAS_PASO = {
     "guard_input": "Validando la consulta y la cuota",
     "clasificar": "Identificando el tema y el robot",
     "recuperar": "Buscando en la documentación aprobada",
+    "extraer_parametros": "Extrayendo parámetros citados",
+    "resolver_robot": "Consultando las interfaces del robot",
+    "compat_engine": "Calculando los chequeos eléctricos",
     "evaluar_evidencia": "Evaluando si la evidencia alcanza",
     "redactar": "Redactando la respuesta con citas",
     "verificar_citas": "Verificando que cada cita exista",
@@ -35,6 +40,8 @@ EJEMPLOS = ["¿Qué diferencia hay entre el Go2 PRO y el Go2 EDU en desarrollo?"
             "¿Cómo hago caminar al B2 desde Python con el SDK?",
             "¿Qué corriente da la salida de 24 V del B2 y cuál es su pinout?"]
 MAX_INTENTOS_LOGIN = 5
+RESULTADO_CHEQUEO = {"compatible": "✓ Compatible", "incompatible": "✕ Incompatible",
+                     "data_insufficient": "⚠ Datos insuficientes"}
 
 
 # ---------------------------------------------------------------- login
@@ -48,7 +55,7 @@ def login() -> None:
     with st.form("login"):
         usuario = st.text_input("Usuario", max_chars=50)
         clave = st.text_input("Contraseña", type="password", max_chars=100)
-        enviar = st.form_submit_button("Ingresar", type="primary", use_container_width=True)
+        enviar = st.form_submit_button("Ingresar", type="primary", width="stretch")
     if enviar:
         fila = None
         try:
@@ -74,7 +81,78 @@ def login() -> None:
 
 
 # ---------------------------------------------------------------- render de respuestas
-def render_respuesta(item: dict) -> None:
+def render_chequeos(chequeos, resultado):
+    if resultado in RESULTADO_CHEQUEO:
+        st.text("Resultado de los chequeos: " + RESULTADO_CHEQUEO[resultado])
+    filas = []
+    for chequeo in chequeos:
+        parametros = chequeo["parametros"]
+        datos = [(campo, dato) for campo, dato in parametros.items()
+                 if isinstance(dato, dict) and dato.get("valor") is not None]
+        componentes = parametros.get("componente") or ", ".join(parametros.get("componentes", {}).values())
+        descripcion = RESULTADO_CHEQUEO[chequeo["resultado"]]
+        if chequeo["regla"] == "identificar_componente" and chequeo["resultado"] == "compatible":
+            descripcion = "Identificado"
+        filas.append({
+            "Chequeo": chequeo["regla"].replace("_", " "),
+            "Componente": componentes or "—",
+            "Resultado": descripcion,
+            "Faltantes": ", ".join(chequeo["faltantes"]) or "—",
+            "Parámetros": " · ".join(f"{k}: {d['valor']} {d.get('unidad', '')}".strip() for k, d in datos) or "—",
+            "Fuentes": ", ".join(dict.fromkeys(d["fuente"] for _, d in datos if d.get("fuente"))) or "—",
+        })
+    if filas:
+        st.dataframe(filas, hide_index=True, width="stretch")
+
+
+def revisiones_pendientes(usuario):
+    st.title("Revisiones pendientes")
+    if mensaje := st.session_state.pop("revision_registrada", None):
+        st.success(mensaje)
+    try:
+        tareas = pendientes(usuario)
+    except PermissionError as exc:
+        st.error(str(exc))
+        return
+    except Exception:  # noqa: BLE001
+        st.error("No se pudo cargar la lista de revisiones.")
+        return
+    if not tareas:
+        st.info("No hay informes pendientes de revisión.")
+    for tarea in tareas:
+        tid, version = tarea["id"], tarea["version_informe"]
+        informe = tarea["resultado"] or {}
+        clave = f"{tid}:v{version}"
+        with st.expander(f"{tid} · versión {version}"):
+            st.text(tarea["entrada"].get("consulta", ""))
+            if informe.get("interfaz"):
+                st.text(informe["interfaz"])
+            st.text(informe.get("respuesta") or "")
+            for aviso in informe.get("advertencias", []):
+                st.text(aviso)
+            render_chequeos(tarea["chequeos"], informe.get("resultado_compat"))
+            if tarea["solicitante_id"] == usuario["id"]:
+                st.caption("Otro integrante de ingeniería debe revisar este informe.")
+                continue
+            with st.form(clave):
+                comentario = st.text_area("Comentario", max_chars=1000)
+                columnas = st.columns(2)
+                aprobar = columnas[0].form_submit_button("Aprobar")
+                rechazar = columnas[1].form_submit_button("Rechazar")
+            if aprobar or rechazar:
+                try:
+                    decidir(tid, usuario, "approve" if aprobar else "reject", comentario, clave,
+                             version_informe=version)
+                except (ValueError, PermissionError) as exc:
+                    st.error(str(exc))
+                except Exception:  # noqa: BLE001
+                    st.error("No se pudo registrar la revisión. Volvé a intentar.")
+                else:
+                    st.session_state.revision_registrada = f"Revisión registrada para {tid}."
+                    st.rerun()
+
+
+def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
     ev_por_id = {e.chunk_id: e for e in item["evidencias"]}
     orden = {cid: i + 1 for i, cid in enumerate(item["citas"])}
 
@@ -83,10 +161,20 @@ def render_respuesta(item: dict) -> None:
         return f" **[{orden[cid]}]**" if cid in orden else ""
 
     texto = re.sub(r"\s*\[c:(\d+)\]", reemplazar, item["respuesta"] or "")
-    estado = item["estado"]
+    estado = estado_actual or item["estado"]
     if estado == "failed":
         st.warning(texto)
         return
+    if item.get("resultado_compat"):
+        if estado == "approved":
+            st.success("Informe aprobado por ingeniería")
+        elif estado == "rejected":
+            st.error("Informe rechazado por ingeniería")
+        else:
+            st.warning("Pendiente de revisión de ingeniería")
+        if item.get("interfaz"):
+            st.text(item["interfaz"])
+        render_chequeos(item["chequeos"], item.get("resultado_compat"))
     if estado in ("data_insufficient", "needs_evidence"):
         st.warning(texto)
     else:
@@ -110,7 +198,7 @@ def render_respuesta(item: dict) -> None:
                 enlace = f" · [abrir]({e.url})" if e.url else ""
                 st.markdown(f"**[{orden[cid]}] {e.fuente_id}** — {e.titulo} · {e.seccion or ''}{sufijo}{enlace}")
                 st.code(e.contenido.split("\n", 1)[-1][:700], language=None, wrap_lines=True)
-    elif item["evidencias"] and estado == "needs_evidence":
+    elif item["evidencias"] and (estado == "needs_evidence" or item.get("resultado_compat")):
         with st.expander("Fuentes encontradas"):
             for e in item["evidencias"][:6]:
                 st.markdown(f"- **{e.fuente_id}** — {e.titulo} · {e.seccion or ''}")
@@ -144,7 +232,9 @@ def procesar(consulta: str) -> None:
         "consulta": consulta, "respuesta": final.get("respuesta", ""), "estado": final.get("estado", "completed"),
         "citas": final.get("citas", []), "advertencias": final.get("advertencias", []),
         "evidencias": final.get("evidencias", []),
-        "meta": {"request_id": estado["request_id"],
+        "chequeos": final.get("chequeos", []), "resultado_compat": final.get("resultado_compat"),
+        "interfaz": final.get("datos_integracion", {}).get("nombre_interfaz"),
+        "meta": {"request_id": final.get("tarea_id", estado["request_id"]),
                  "intencion": INTENCION_LEGIBLE.get((final.get("clasificacion") or {}).get("intencion"), "Consulta bloqueada"),
                  "ms": int((time.perf_counter() - t0) * 1000),
                  "tokens": sum(u.tokens_in + u.tokens_out for u in uso), "costo": sum(u.costo_usd for u in uso)},
@@ -153,18 +243,25 @@ def procesar(consulta: str) -> None:
 
 def app() -> None:
     usuario = st.session_state.usuario
+    pagina = "Consulta"
     with st.sidebar:
+        if puede_aprobar(usuario["rol"]):
+            pagina = st.radio("Sección", ["Consulta", "Revisiones pendientes"])
         st.markdown(f"**{usuario['nombre']}**  \nRol: {ROL_LEGIBLE.get(usuario['rol'], usuario['rol'])}")
-        if st.button("Nueva conversación", use_container_width=True):
+        if st.button("Nueva conversación", width="stretch"):
             st.session_state.historial = []
             st.rerun()
-        if st.button("Cerrar sesión", use_container_width=True):
+        if st.button("Cerrar sesión", width="stretch"):
             st.session_state.clear()
             st.rerun()
         st.divider()
         st.caption("ATCIU responde con documentación aprobada y cita cada dato. No aprueba conexiones de "
                    "hardware ni responde precios.")
         st.caption("Datos marcados como *ficticio* son sintéticos (trabajo académico).")
+
+    if pagina == "Revisiones pendientes":
+        revisiones_pendientes(usuario)
+        return
 
     st.title("ATCIU")
     st.caption("Consultas técnicas sobre robots Unitree: especificaciones, interfaces, SDK e integraciones.")
@@ -173,15 +270,23 @@ def app() -> None:
         st.markdown("**Ejemplos de consulta:**")
         cols = st.columns(2)
         for i, ej in enumerate(EJEMPLOS):
-            if cols[i % 2].button(ej, key=f"ej{i}", use_container_width=True):
+            if cols[i % 2].button(ej, key=f"ej{i}", width="stretch"):
                 st.session_state.pendiente = ej
                 st.rerun()
 
-    for item in st.session_state.historial:
+    historial = st.session_state.historial
+    ids_integracion = [item["meta"]["request_id"] for item in historial if item.get("resultado_compat")]
+    estados = {}
+    if ids_integracion:
+        try:
+            estados = estados_propios(usuario["id"], ids_integracion)
+        except Exception:  # noqa: BLE001
+            st.warning("No se pudo actualizar el estado de las revisiones.")
+    for item in historial:
         with st.chat_message("user"):
             st.markdown(item["consulta"])
         with st.chat_message("assistant"):
-            render_respuesta(item)
+            render_respuesta(item, estados.get(item["meta"]["request_id"]))
 
     consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS)
     consulta = consulta or st.session_state.pop("pendiente", None)
