@@ -78,19 +78,20 @@ def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int =
         except Exception:  # noqa: BLE001 — degradación documentada: seguir solo con texto completo
             embedding = None
     params = {"niveles": list(niveles_permitidos(rol)), "variantes": variantes or None, "lim": K_CANDIDATOS}
-    rankings = []
+    consultas = []
+    if embedding is not None:
+        params["q"] = a_pgvector(embedding)
+        consultas.append(f"array(select c.id {_FILTRO} order by c.embedding <=> %(q)s::vector limit %(lim)s) as vectorial")
+    tsq = consulta_fts(texto)
+    if tsq:
+        params["tsq"] = tsq
+        consultas.append(f"""array(select c.id {_FILTRO} and c.tsv @@ to_tsquery('simple', %(tsq)s)
+                             order by ts_rank(c.tsv, to_tsquery('simple', %(tsq)s)) desc limit %(lim)s) as textual""")
+    if not consultas:
+        return [], tokens
     with conectar() as conn:
-        if embedding is not None:
-            params["q"] = a_pgvector(embedding)
-            rankings.append([r["id"] for r in conn.execute(
-                f"select c.id {_FILTRO} order by c.embedding <=> %(q)s::vector limit %(lim)s", params)])
-        tsq = consulta_fts(texto)
-        if tsq:
-            params["tsq"] = tsq
-            rankings.append([r["id"] for r in conn.execute(
-                f"""select c.id {_FILTRO} and c.tsv @@ to_tsquery('simple', %(tsq)s)
-                    order by ts_rank(c.tsv, to_tsquery('simple', %(tsq)s)) desc limit %(lim)s""", params)])
-        puntajes = fusion_rrf(rankings)
+        rankings = conn.execute("select " + ", ".join(consultas), params).fetchone()
+        puntajes = fusion_rrf(list(rankings.values()))
         mejores = sorted(puntajes, key=puntajes.get, reverse=True)[:k]
         if not mejores:
             return [], tokens
