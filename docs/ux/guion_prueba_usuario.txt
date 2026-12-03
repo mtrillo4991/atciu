@@ -1,0 +1,123 @@
+PRUEBA DE USABILIDAD CON USUARIO REAL — ATCIU
+(Entrega 2, Sección 4: heurísticas de Nielsen + prueba con usuario real)
+Duración total: 25-30 minutos. Moderador: Martín. Participante: compañero de trabajo.
+
+======================================================================
+ANTES DE EMPEZAR (5 min, sin el participante)
+======================================================================
+[ ] Abrir https://atciu-cygnus.streamlit.app en una ventana de incógnito (sesión limpia).
+[ ] Tener a mano usuario `comercial_demo` y su contraseña (DEMO_PASS_COMERCIAL del .env).
+    Dársela en un papel o dictarla; NO mandarla por WhatsApp ni mail.
+[ ] Preparar grabación de pantalla (en Ubuntu: Ctrl+Shift+Alt+R inicia/detiene; queda en ~/Videos)
+    o, como mínimo, sacar capturas en los momentos marcados con [CAPTURA].
+[ ] Tener esta hoja y un cronómetro (el del celular alcanza).
+[ ] Atención: 5 contraseñas mal seguidas bloquean el usuario 15 minutos. Si pasa, esperar o
+    avisarme para desbloquearlo.
+
+======================================================================
+INTRODUCCIÓN AL PARTICIPANTE (leer en voz alta, 2 min)
+======================================================================
+"Vamos a probar un asistente interno que responde consultas técnicas sobre los robots Unitree
+usando la documentación oficial. No te estoy evaluando a vos, evalúo la herramienta: si algo
+no se entiende, es un problema del sistema. Te voy a pedir que pienses en voz alta: decí lo que
+buscás, lo que esperás que pase y lo que te sorprende. Yo no te voy a ayudar salvo que te trabes
+más de 2 minutos. Los datos marcados como 'ficticio' son de prueba."
+
+Reglas para el moderador: no explicar la interfaz, no señalar botones, no decir "está bien" o
+"está mal". Solo anotar. Si pregunta algo, responder "¿qué harías vos?".
+
+======================================================================
+TAREAS (darlas de a una, leídas o impresas)
+======================================================================
+T1. Ingresar al sistema con el usuario y contraseña que te doy.
+    Éxito: llega a la pantalla de consulta.
+    Observar: ¿entiende qué es la app al ver el login? ¿qué pasa si se equivoca de clave?
+    Heurísticas: 2 (mundo real), 9 (recuperarse de errores).
+
+T2. Un cliente te pregunta cuánta autonomía tiene el robot humanoide G1 y qué batería usa.
+    Averigualo con la herramienta y decime la respuesta y de dónde sale el dato.
+    Éxito: da el valor (≈2 h, batería 9000 mAh) y abre "Fuentes citadas".
+    Observar: ¿mira los pasos mientras carga? ¿encuentra/entiende las citas [1] [2]? ¿confía?
+    [CAPTURA] respuesta con fuentes abiertas.
+    Heurísticas: 1 (visibilidad del estado), 2, 6 (reconocer antes que recordar).
+
+T3. El mismo cliente quiere saber el precio del Go2 X. Preguntáselo al sistema.
+    Éxito: entiende que el sistema no da precios y a quién derivar.
+    Observar: ¿le resulta claro o frustrante? ¿qué esperaba?
+    [CAPTURA]
+    Heurísticas: 2, 9.
+
+T4. Un integrador quiere alimentar una baliza Patlite LR6 desde la salida de 24 V del B2.
+    Usá el sistema para saber si se puede.
+    Éxito: lee la tabla de chequeos y entiende que queda PENDIENTE de revisión de ingeniería
+    (no es un "sí").
+    Observar: ¿entiende "Datos insuficientes" y la tabla? ¿cree que ya está aprobado?
+    ¿cuánto espera (tarda ~15-20 s) y qué hace mientras?
+    [CAPTURA] tabla de chequeos.
+    Heurísticas: 1, 5 (prevención de errores), 10 (ayuda y documentación).
+
+T5. Empezá una consulta nueva desde cero, sin lo anterior en pantalla, y preguntá algo de
+    desarrollo: cómo hacer caminar al B2 desde Python.
+    Éxito: usa "Nueva conversación" (o un ejemplo) y obtiene una respuesta con código/SDK.
+    Observar: ¿encuentra cómo reiniciar? ¿usa los botones de ejemplo?
+    Heurísticas: 3 (control y libertad), 6, 8 (diseño minimalista).
+
+T6. (libre, 3 min) Preguntá lo que quieras que te sirva en tu trabajo real.
+    Anotar textual la consulta y si la respuesta le sirvió.
+
+======================================================================
+PLANILLA DE OBSERVACIÓN (completar durante la prueba)
+======================================================================
+Fecha: ____/12/2026   Hora inicio: ______   Rol del participante: ____________________
+Experiencia con robots Unitree (1-5): ___   Uso de chatbots de IA (nunca/a veces/diario): _______
+
+Tarea | Completó (Sí/Con ayuda/No) | Tiempo (min:seg) | Errores / dudas observadas | Cita textual del participante
+------|----------------------------|------------------|----------------------------|------------------------------
+T1    |                            |                  |                            |
+T2    |                            |                  |                            |
+T3    |                            |                  |                            |
+T4    |                            |                  |                            |
+T5    |                            |                  |                            |
+T6    |                            |                  |                            |
+
+Momentos de confusión (qué pantalla, qué esperaba, qué pasó):
+-
+-
+-
+
+======================================================================
+CUESTIONARIO FINAL (3 min, que responda el participante)
+======================================================================
+Escala 1 (muy en desacuerdo) a 5 (muy de acuerdo):
+P1. Siempre supe qué estaba haciendo el sistema mientras esperaba.          1 2 3 4 5
+P2. El lenguaje de las respuestas es el que usamos en el trabajo.           1 2 3 4 5
+P3. Pude volver atrás o empezar de nuevo cuando quise.                      1 2 3 4 5
+P4. Confío en las respuestas porque puedo ver de qué documento salen.       1 2 3 4 5
+P5. Quedó claro que el sistema no aprueba conexiones de hardware solo.      1 2 3 4 5
+P6. Los mensajes de error/derivación me dijeron qué hacer.                  1 2 3 4 5
+P7. Usaría esta herramienta en mi trabajo.                                  1 2 3 4 5
+
+Preguntas abiertas:
+- ¿Qué fue lo más útil?
+- ¿Qué te frustró o te confundió?
+- ¿Qué le agregarías o sacarías?
+
+======================================================================
+DESPUÉS DE LA PRUEBA (para Martín)
+======================================================================
+1. Guardar capturas en  atciu/docs/evidencia/capturas/ux_T2.png, ux_T3.png, ux_T4.png ...
+2. Pasar la planilla y el cuestionario completos a  atciu/docs/ux/resultados_prueba_usuario.txt
+   (o sacarle una foto a la hoja y guardarla en atciu/docs/ux/).
+   No anotar el nombre completo del compañero: alcanza con el rol (ej. "técnico de soporte").
+3. Avisarle a Claude: con eso se arma la tabla de 5+ heurísticas con evidencia real y las
+   mejoras derivadas de la prueba.
+
+Mapa tarea → heurística (para la tabla de la Sección 4):
+ H1 Visibilidad del estado ........ T2, T4 (pasos en pantalla mientras procesa; tiempo y costo)
+ H2 Coincidencia con mundo real ... T1, T2, T3 (vocabulario técnico, sin errores de Python)
+ H3 Control y libertad ............ T5 (Nueva conversación, Cerrar sesión; no se puede cancelar en curso)
+ H5 Prevención de errores ......... T4 (no autoriza conexiones; límite de 1000 caracteres)
+ H6 Reconocer antes que recordar .. T2, T5 (botones de ejemplo, fuentes visibles)
+ H8 Diseño minimalista ............ T5
+ H9 Recuperarse de errores ........ T1, T3 (mensajes claros con id de consulta)
+ H10 Ayuda y documentación ........ T4 (avisos, barra lateral)
