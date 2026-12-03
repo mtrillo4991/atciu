@@ -1,0 +1,25 @@
+{"ts": "2026-12-03T02:18:30Z", "nivel": "INFO", "logger": "httpx2", "mensaje": "HTTP Request: POST https://api.openai.com/v1/responses \"HTTP/1.1 200 OK\""}
+
+{"ts": "2026-12-03T02:18:30Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-2984B1", "nodo": "clasificar", "modelo": "gpt-5.4-mini", "tokens_in": 526, "tokens_out": 108, "costo_usd": 0.00088, "duracion_ms": 1540}
+
+{"ts": "2026-12-03T02:18:30Z", "nivel": "INFO", "logger": "httpx2", "mensaje": "HTTP Request: POST https://api.openai.com/v1/embeddings \"HTTP/1.1 200 OK\""}
+
+{"ts": "2026-12-03T02:18:30Z", "nivel": "INFO", "logger": "atciu", "evento": "recuperacion", "request_id": "CON-20261203-2984B1", "fragmentos": 10, "fuentes": ["F03", "G05", "G13", "G14"]}
+
+{"ts": "2026-12-03T02:18:32Z", "nivel": "INFO", "logger": "httpx2", "mensaje": "HTTP Request: POST https://api.openai.com/v1/responses \"HTTP/1.1 200 OK\""}
+
+{"ts": "2026-12-03T02:18:32Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-2984B1", "nodo": "evaluar_evidencia", "modelo": "gpt-5.4-mini", "tokens_in": 2220, "tokens_out": 87, "costo_usd": 0.002057, "duracion_ms": 1216}
+
+{"ts": "2026-12-03T02:18:34Z", "nivel": "INFO", "logger": "httpx2", "mensaje": "HTTP Request: POST https://api.openai.com/v1/responses \"HTTP/1.1 200 OK\""}
+
+{"ts": "2026-12-03T02:18:34Z", "nivel": "INFO", "logger": "atciu", "evento": "llm", "request_id": "CON-20261203-2984B1", "nodo": "redactar", "modelo": "gpt-5.4-mini", "tokens_in": 842, "tokens_out": 293, "costo_usd": 0.00195, "duracion_ms": 2256}
+
+{"ts": "2026-12-03T02:18:35Z", "nivel": "INFO", "logger": "atciu", "evento": "consulta_finalizada", "request_id": "CON-20261203-2984B1", "tarea_id": "CON-20261203-2984B1", "usuario": "comercial_demo", "rol": "comercial", "estado": "completed", "intencion": "comercial_tecnica", "tokens_in": 3614, "tokens_out": 488, "costo_usd": 0.004888, "duracion_total_ms": 7476, "pasos": [["guard_input", 327], ["clasificar", 1797], ["recuperar", 973], ["evaluar_evidencia", 1476], ["redactar", 2512], ["verificar_citas", 0], ["finalizar", 327]]}
+
+[02:20:20] 🐙 Pulling code changes from Github...
+
+[02:20:20] 📦 Processing dependencies...
+
+[02:20:20] 📦 Processed dependencies!
+
+[02:20:22] 🔄 Updated app!

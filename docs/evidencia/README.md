@@ -25,6 +25,8 @@ App: https://atciu-cygnus.streamlit.app · Hosting: Streamlit Community Cloud ·
 Duración total: **7345 ms** · pasos (ms): guard_input 327 · clasificar 1797 · recuperar 973 · evaluar_evidencia 1476 · redactar 2512 · verificar_citas 0 · finalizar 196. Estado: `completed`.
 
 ## Logs (`logs/`)
+`log_produccion_httpx.txt`: traza completa de `CON-20261203-2984B1` en producción, con 4 llamadas a OpenAI (3 a `/v1/responses` y 1 a `/v1/embeddings`), todas con `"HTTP/1.1 200 OK"`, intercaladas con los eventos JSON de tokens, costo y ms.
+
 `log_produccion_2026-12-03.txt`: líneas JSON de Streamlit Cloud con request_id, nodo, tokens, costo y ms por llamada y por consulta. Desde el commit `5efb2c6` cada llamada a OpenAI agrega una línea del logger `httpx2` con `"HTTP/1.1 200 OK"`.
 
 ## Latencia (consultas técnicas con duración registrada, 3/12)
