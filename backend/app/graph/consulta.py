@@ -1,15 +1,16 @@
-"""Grafo LangGraph de consulta técnico-comercial (UC-02 / consultas técnicas y de desarrollo).
+"""Grafo LangGraph de consulta técnico-comercial (UC-02) e integración (UC-01).
 
 START → guard_input ─(bloqueado)→ finalizar
       → clasificar (A1: intención + variantes + consulta técnica en inglés)
       → router ─(precio / fuera de alcance)→ respuesta_fija → finalizar
       → recuperar (búsqueda híbrida con permisos del rol, en SQL)
+      → integración: extraer_parametros (A4) → resolver_robot → compat_engine → redactar
       → evaluar_evidencia (A2) ─(sin evidencia relevante)→ sin_evidencia → finalizar
       → redactar (A5) → verificar_citas ─(falla, 1 reintento)→ redactar
                                        ─(falla de nuevo)→ needs_evidence → finalizar
       → finalizar (persistencia de la tarea, consumo y auditoría)
 
-Nodos con LLM: clasificar, evaluar_evidencia, redactar. El resto es código determinístico.
+Nodos con LLM: clasificar, evaluar_evidencia, extraer_parametros, redactar. El resto es código determinístico.
 """
 import json
 import operator
@@ -24,11 +25,14 @@ from pydantic import BaseModel, Field
 from app import llm
 from app.db.conexion import conectar
 from app.graph import prompts
+from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
 from app.observability.registro import log_evento
 from app.precios import costo_usd
 from app.rag.busqueda import Evidencia, buscar
 from app.rag.embeddings import MODELO_EMBEDDINGS
+from app.rules.compat_engine import evaluar, resultado_global
 from app.security.guard import validar_cuota, validar_texto
+from app.security.salida_compatibilidad import afirma_aptitud
 
 CODIGOS_VARIANTE = ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
 Codigo = Literal["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
@@ -58,9 +62,14 @@ class Redaccion(BaseModel):
 # ---------------------------------------------------------------- estado
 class Estado(TypedDict, total=False):
     request_id: str
+    tarea_id: str
+    parametros_extraidos: list
+    datos_integracion: dict
+    chequeos: list
+    resultado_compat: str
     usuario: dict            # {id, username, rol}
     consulta: str
-    estado: str              # completed | needs_evidence | data_insufficient | failed
+    estado: str              # completed | pending_review | needs_evidence | data_insufficient | failed
     motivo_bloqueo: str
     clasificacion: dict
     evidencias: list
@@ -151,23 +160,83 @@ def sin_evidencia(e: Estado) -> Estado:
                          f"Falta: {faltante}", "pasos": [("sin_evidencia", 0)]}
 
 
+def extraer_parametros(e: Estado) -> Estado:
+    t0 = time.perf_counter()
+    evidencias = e["evidencias"]
+    cambios = {"tarea_id": f"INT-{time.strftime('%Y%m%d')}-{secrets.token_hex(6).upper()}",
+               "parametros_extraidos": [],
+               "evaluacion": {"ids_relevantes": [ev.chunk_id for ev in evidencias]}}
+    if evidencias:
+        evidencias_a4 = evidencias[:6]
+        salida, uso = llm.estructurado(
+            "extraer_parametros", prompts.EXTRACTOR_INTEGRACION,
+            f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(evidencias_a4)}",
+            Extraccion, e["request_id"])
+        cambios["parametros_extraidos"] = filtrar_extraccion(salida, evidencias_a4, e["consulta"])
+        cambios["uso"] = registrar_uso(e, [uso])
+    return {**cambios, "pasos": _paso("extraer_parametros", t0)}
+
+
+def resolver_robot(e: Estado) -> Estado:
+    t0 = time.perf_counter()
+    datos = resolver_datos(e["consulta"], CODIGOS_VARIANTE,
+                          e["parametros_extraidos"], e["usuario"]["rol"])
+    return {"datos_integracion": datos, "pasos": _paso("resolver_robot", t0)}
+
+
+def compat_engine(e: Estado) -> Estado:
+    t0 = time.perf_counter()
+    datos = e["datos_integracion"]
+    chequeos = evaluar(datos["interfaz"], datos["cargas"])
+    if not datos["interfaz_id"]:
+        chequeos.append({"regla": "identificar_interfaz", "parametros": {},
+                         "resultado": "data_insufficient", "faltantes": ["interfaz y variante inequívocas"]})
+    for chequeo in chequeos:
+        parametros = chequeo["parametros"]
+        indice = parametros.get("indice_componente")
+        if indice:
+            componente = datos["catalogo"][indice - 1]
+            parametros.update(componente["identidad"])
+            faltantes = componente.get("faltantes", [])
+        elif "componentes" in parametros:
+            parametros["identidades"] = [c["identidad"] for c in datos["catalogo"]]
+            faltantes = list(dict.fromkeys(f for c in datos["catalogo"] for f in c.get("faltantes", [])))
+        else:
+            continue
+        if faltantes:
+            chequeo["faltantes"].extend(faltantes)
+            if chequeo["resultado"] == "compatible":
+                chequeo["resultado"] = "data_insufficient"
+    return {"chequeos": chequeos, "resultado_compat": resultado_global(chequeos),
+            "pasos": _paso("compat_engine", t0)}
+
+
 def redactar(e: Estado) -> Estado:
     t0 = time.perf_counter()
     relevantes = set(e["evaluacion"]["ids_relevantes"])
     usadas = [ev for ev in e["evidencias"] if ev.chunk_id in relevantes]
+    integracion = e["clasificacion"]["intencion"] == "integracion"
+    if integracion and not usadas:
+        return {"respuesta": "La tabla muestra los chequeos y los datos faltantes del informe.",
+                "advertencias": [prompts.AVISO_INTEGRACION], "pasos": _paso("redactar", t0)}
+    informe = ""
+    if integracion:
+        informe = "\n\nInforme calculado:\n" + json.dumps(
+            {"resultado": e["resultado_compat"], "interfaz": e["datos_integracion"]["nombre_interfaz"],
+             "chequeos": e["chequeos"]}, ensure_ascii=False)
     correccion = ""
     if e.get("error_citas"):
         correccion = (f"\n\nTu respuesta anterior fue rechazada por el verificador: {e['error_citas']}. "
-                      "Corregí las citas usando únicamente IDs de los fragmentos provistos.")
+                      "Usá únicamente citas de los fragmentos provistos y evitá afirmaciones de aptitud.")
     salida, uso = llm.estructurado(
-        "redactar", prompts.REDACTOR,
-        f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(usadas)}{correccion}",
-        Redaccion, e["request_id"], esfuerzo="medium")
+        "redactar", prompts.REDACTOR + (prompts.REDACTOR_INTEGRACION if integracion else ""),
+        f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(usadas)}{informe}{correccion}",
+        Redaccion, e["request_id"], esfuerzo="low")
     advertencias = list(salida.advertencias)
     if not e["evaluacion"].get("suficiente", True):
         faltante = e["evaluacion"].get("faltante") or "parte de la información pedida"
-        advertencias.append(f"Respuesta parcial: la documentación aprobada no cubre {faltante}.")
-    if e["clasificacion"]["intencion"] == "integracion":
+        advertencias.append(f"Respuesta parcial. Falta en la documentación aprobada: {faltante.rstrip('.')}.")
+    if integracion:
         advertencias.append(prompts.AVISO_INTEGRACION)
     return {"respuesta": salida.respuesta, "advertencias": advertencias, "uso": registrar_uso(e, [uso]),
             "intentos_redaccion": e.get("intentos_redaccion", 0) + 1, "pasos": _paso("redactar", t0)}
@@ -176,20 +245,41 @@ def redactar(e: Estado) -> Estado:
 def verificar_citas(e: Estado) -> Estado:
     """Determinístico: toda cita debe ser uno de los fragmentos entregados al redactor y debe haber al menos una."""
     t0 = time.perf_counter()
-    citas = [int(x) for x in re.findall(r"\[c:(\d+)\]", e["respuesta"])]
+    patron_cita = re.compile(r"\[c:(\d+)\]")
+    citas = {int(x) for x in patron_cita.findall(e["respuesta"])}
     validos = set(e["evaluacion"]["ids_relevantes"])  # solo lo que el redactor vio, no todo lo recuperado
-    invalidas = sorted(set(citas) - validos)
-    if not citas:
+    integracion = e["clasificacion"]["intencion"] == "integracion"
+    estado_valido = "pending_review" if integracion else "completed"
+    # El grafo genera informes antes de toda aprobación humana. Las advertencias del
+    # redactor también forman parte de la salida que recibe el usuario.
+    advertencias = [a for a in e.get("advertencias", []) if a != prompts.AVISO_INTEGRACION]
+    citas_advertencias = {int(x) for a in advertencias for x in patron_cita.findall(a)}
+    invalidas = sorted((citas | citas_advertencias) - validos)
+    aptitud = afirma_aptitud(e["respuesta"], *advertencias, integracion=integracion)
+    if integracion and not aptitud and invalidas and citas & validos:
+        def depurar(texto):
+            return patron_cita.sub(lambda m: m[0] if int(m[1]) in validos else "", texto)
+
+        return {"estado": estado_valido, "respuesta": depurar(e["respuesta"]),
+                "advertencias": [depurar(a) for a in e.get("advertencias", [])],
+                "citas": sorted(citas & validos), "error_citas": "", "pasos": _paso("verificar_citas", t0)}
+    if aptitud:
+        error = "la redacción afirma aptitud sin una evaluación compatible aprobada por ingeniería"
+    elif not citas and (not integracion or validos):
         error = "la respuesta no contiene ninguna cita [c:ID]"
     elif invalidas:
         error = f"cita IDs inexistentes: {invalidas}"
     else:
-        return {"estado": "completed", "citas": sorted(set(citas)), "error_citas": "", "pasos": _paso("verificar_citas", t0)}
+        return {"estado": estado_valido, "citas": sorted(citas), "error_citas": "", "pasos": _paso("verificar_citas", t0)}
     log_evento(evento="citas_invalidas", request_id=e["request_id"], detalle=error, intento=e.get("intentos_redaccion"))
     if e.get("intentos_redaccion", 0) >= MAX_INTENTOS_REDACCION:
-        return {"estado": "needs_evidence", "citas": [], "error_citas": error,
-                "respuesta": "No pude generar una respuesta con citas verificables. Revisá directamente las fuentes "
-                             "encontradas, listadas debajo.", "pasos": _paso("verificar_citas", t0)}
+        respuesta = ("La redacción automática no pasó la verificación. Revisá las fuentes disponibles." if aptitud
+                     else "No pude generar una respuesta con citas verificables. Revisá directamente las fuentes "
+                          "encontradas, listadas debajo.")
+        return {"estado": "pending_review" if integracion else "needs_evidence", "citas": [],
+                "error_citas": error, "advertencias": ([prompts.AVISO_INTEGRACION] if integracion
+                                                       else [] if aptitud else advertencias),
+                "respuesta": respuesta, "pasos": _paso("verificar_citas", t0)}
     return {"error_citas": error, "pasos": _paso("verificar_citas", t0)}
 
 
@@ -201,15 +291,31 @@ def finalizar(e: Estado) -> Estado:
     resultado = {"respuesta": e.get("respuesta"), "citas": e.get("citas", []), "advertencias": e.get("advertencias", []),
                  "clasificacion": clasif, "motivo_bloqueo": e.get("motivo_bloqueo"),
                  "fuentes": sorted({ev.fuente_id for ev in e.get("evidencias", [])})}
+    tarea_id = e.get("tarea_id", e["request_id"])
+    tipo = "integracion" if "tarea_id" in e else "consulta"
+    if tipo == "integracion":
+        resultado.update(resultado_compat=e["resultado_compat"],
+                         interfaz=e["datos_integracion"]["nombre_interfaz"], request_id=e["request_id"])
     with conectar() as c:
         c.execute("""insert into tareas (id, tipo, estado, solicitante_id, entrada, resultado)
-                     values (%s, 'consulta', %s, %s, %s, %s)""",
-                  (e["request_id"], e.get("estado", "completed"), uid, json.dumps({"consulta": e["consulta"]}, ensure_ascii=False),
+                     values (%s, %s, %s, %s, %s, %s)""",
+                  (tarea_id, tipo, e.get("estado", "completed"), uid, json.dumps({"consulta": e["consulta"]}, ensure_ascii=False),
                    json.dumps(resultado, ensure_ascii=False)))
+        if tipo == "integracion":
+            datos = e["datos_integracion"]
+            for chequeo in e["chequeos"]:
+                parametros = chequeo["parametros"]
+                indice = parametros.get("indice_componente")
+                componente_id = datos["catalogo"][indice - 1]["id"] if indice else None
+                c.execute("""insert into chequeos_compatibilidad
+                             (tarea_id, interface_id, componente_id, regla, parametros, resultado, faltantes)
+                             values (%s, %s, %s, %s, %s, %s, %s)""",
+                          (tarea_id, datos["interfaz_id"], componente_id, chequeo["regla"],
+                           json.dumps(parametros, ensure_ascii=False), chequeo["resultado"], chequeo["faltantes"]))
         c.execute("""insert into eventos_auditoria (actor_id, accion, entidad, entidad_id, detalle)
-                     values (%s, 'consulta', 'tarea', %s, %s)""",
-                  (uid, e["request_id"], json.dumps({"estado": e.get("estado"), "intencion": clasif.get("intencion")})))
-    log_evento(evento="consulta_finalizada", request_id=e["request_id"], usuario=e["usuario"]["username"],
+                     values (%s, %s, 'tarea', %s, %s)""",
+                  (uid, tipo, tarea_id, json.dumps({"estado": e.get("estado"), "intencion": clasif.get("intencion")})))
+    log_evento(evento="consulta_finalizada", request_id=e["request_id"], tarea_id=tarea_id, usuario=e["usuario"]["username"],
                rol=e["usuario"]["rol"], estado=e.get("estado"), intencion=clasif.get("intencion"),
                tokens_in=sum(u.tokens_in for u in e.get("uso", [])),
                tokens_out=sum(u.tokens_out for u in e.get("uso", [])),
@@ -227,25 +333,34 @@ def ruta_intencion(e: Estado) -> str:
     return "respuesta_fija" if e["clasificacion"]["intencion"] in ("precio", "fuera_de_alcance") else "recuperar"
 
 
+def ruta_recuperacion(e: Estado) -> str:
+    return "extraer_parametros" if e["clasificacion"]["intencion"] == "integracion" else "evaluar_evidencia"
+
+
 def ruta_evidencia(e: Estado) -> str:
     return "redactar" if e["evaluacion"]["ids_relevantes"] else "sin_evidencia"
 
 
 def ruta_citas(e: Estado) -> str:
-    return "redactar" if e.get("error_citas") and e.get("estado") != "needs_evidence" else "finalizar"
+    return "redactar" if e.get("error_citas") and e["intentos_redaccion"] < MAX_INTENTOS_REDACCION else "finalizar"
 
 
 def construir_grafo():
     g = StateGraph(Estado)
     for nombre, fn in [("guard_input", guard_input), ("clasificar", clasificar), ("respuesta_fija", respuesta_fija),
                        ("recuperar", recuperar), ("evaluar_evidencia", evaluar_evidencia), ("sin_evidencia", sin_evidencia),
-                       ("redactar", redactar), ("verificar_citas", verificar_citas), ("finalizar", finalizar)]:
+                       ("extraer_parametros", extraer_parametros), ("resolver_robot", resolver_robot),
+                       ("compat_engine", compat_engine), ("redactar", redactar),
+                       ("verificar_citas", verificar_citas), ("finalizar", finalizar)]:
         g.add_node(nombre, fn)
     g.add_edge(START, "guard_input")
     g.add_conditional_edges("guard_input", ruta_guard, ["clasificar", "finalizar"])
     g.add_conditional_edges("clasificar", ruta_intencion, ["respuesta_fija", "recuperar"])
     g.add_edge("respuesta_fija", "finalizar")
-    g.add_edge("recuperar", "evaluar_evidencia")
+    g.add_conditional_edges("recuperar", ruta_recuperacion, ["evaluar_evidencia", "extraer_parametros"])
+    g.add_edge("extraer_parametros", "resolver_robot")
+    g.add_edge("resolver_robot", "compat_engine")
+    g.add_edge("compat_engine", "redactar")
     g.add_conditional_edges("evaluar_evidencia", ruta_evidencia, ["redactar", "sin_evidencia"])
     g.add_edge("sin_evidencia", "finalizar")
     g.add_edge("redactar", "verificar_citas")

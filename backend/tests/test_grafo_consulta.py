@@ -2,7 +2,9 @@
 import pytest
 
 import app.graph.consulta as gc
+from app.graph.integracion import ComponenteExtraido
 from app.rag.busqueda import Evidencia
+from app.rules.compat_engine import Alimentacion, Carga, Dato
 
 
 def _ev(cid, fuente="F01"):
@@ -12,7 +14,7 @@ def _ev(cid, fuente="F01"):
 @pytest.fixture
 def entorno(monkeypatch):
     """Simula el LLM con respuestas programables y anula la DB."""
-    respuestas = {}
+    respuestas = {"extraer_parametros": {"componentes": []}}
     llamadas = []
 
     def falso_llm(nodo, sistema, usuario, esquema, request_id, esfuerzo="low"):
@@ -25,6 +27,9 @@ def entorno(monkeypatch):
     monkeypatch.setattr(gc, "validar_cuota", lambda uid, rid: gc.validar_texto("consulta valida"))
     monkeypatch.setattr(gc, "registrar_uso", lambda e, usos: usos)
     monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([_ev(1), _ev(2)], 0))
+    monkeypatch.setattr(gc, "resolver_datos", lambda *a: {
+        "interfaz": Alimentacion(), "interfaz_id": None, "nombre_interfaz": None, "cargas": [], "catalogo": [],
+    })
     monkeypatch.setattr(gc, "finalizar", lambda e: {"pasos": [("finalizar", 0)]})
     gc._GRAFO = None
     yield respuestas, llamadas
@@ -113,3 +118,115 @@ def test_evidencia_parcial_agrega_advertencia(entorno):
     out = _correr()
     assert out["estado"] == "completed"
     assert any("Respuesta parcial" in a and "el consumo del sensor" in a for a in out["advertencias"])
+
+
+@pytest.mark.parametrize("respuesta,advertencias", [
+    ("Es **compatible** al conectarlo [c:1].", []),
+    ("Dato [c:1].", ["Podés conectarlo sin problema."]),
+    ("It is safe to connect [c:1].", []),
+    ("Es apto para conectar al puerto [c:1].", []),
+    ("You may plug it in [c:1].", []),
+    ("Es segu&#114;o conectar [c:1].", []),
+])
+def test_h07_protege_tambien_la_rama_tecnica(entorno, respuesta, advertencias):
+    r, llamadas = entorno
+    r.update(clasificar=CLASIF, evaluar_evidencia={"ids_relevantes": [1], "suficiente": True, "faltante": ""},
+             redactar={"respuesta": respuesta, "advertencias": advertencias})
+    out = _correr()
+    assert out["estado"] == "needs_evidence" and out["citas"] == [] and out["advertencias"] == []
+    assert llamadas.count("redactar") == 2
+    assert "no pasó la verificación" in out["respuesta"]
+
+
+def test_integracion_enruta_a_a4_y_no_publica_aptitud_antes_de_revision(entorno, monkeypatch):
+    r, llamadas = entorno
+    extraido = dict.fromkeys(ComponenteExtraido.model_fields)
+    extraido.update(fabricante={"valor": "Marca", "fragmento_id": 1},
+                    part_number={"valor": "X1", "fragmento_id": 2},
+                    corriente_max_a={"valor": 99, "fragmento_id": 999})
+    monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([_ev(1, "F11"), _ev(2, "F11")], 0))
+    r.update(clasificar={**CLASIF, "intencion": "integracion"},
+             extraer_parametros={"componentes": [extraido]},
+             redactar=[{"respuesta": "It is suitable [c:1] [c:999].", "advertencias": []},
+                       {"respuesta": "La tabla contiene los límites del grupo [c:1].", "advertencias": []}])
+
+    def resolver(consulta, variantes, parametros, rol):
+        assert parametros == [{"fabricante": {"valor": "Marca", "fuente": "F11 [c:1]"},
+                               "part_number": {"valor": "X1", "fuente": "F11 [c:2]"}}]
+        return {"interfaz": Alimentacion(tension=Dato(24, "M01"), corriente_total=Dato(10, "M01")),
+                "interfaz_id": 1, "nombre_interfaz": "24 V",
+                "cargas": [Carga(Dato(20, "catálogo"), Dato(30, "catálogo"),
+                                 Dato(1, "catálogo"), usa_logica=False)],
+                "catalogo": [{"id": 2, "identidad": parametros[0]}]}
+
+    monkeypatch.setattr(gc, "resolver_datos", resolver)
+    out = _correr("¿Puedo alimentar una Marca X1 con el B2?")
+    assert out["estado"] == "pending_review" and out["tarea_id"].startswith("INT-")
+    assert out["resultado_compat"] == "compatible"
+    assert {c["regla"] for c in out["chequeos"]} == {"tension_en_rango", "corriente_grupo"}
+    assert out["chequeos"][0]["parametros"]["fabricante"]["valor"] == "Marca"
+    assert llamadas == ["clasificar", "extraer_parametros", "redactar", "redactar"]
+    assert out["citas"] == [1]
+
+
+def test_integracion_sin_fragmentos_queda_pendiente(entorno, monkeypatch):
+    r, llamadas = entorno
+    r["clasificar"] = {**CLASIF, "intencion": "integracion"}
+    monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([], 0))
+    out = _correr()
+    assert out["estado"] == "pending_review"
+    assert out["resultado_compat"] == "data_insufficient"
+    assert llamadas == ["clasificar"]
+
+
+@pytest.mark.parametrize("respuesta, bloqueada", [
+    ("No es seguro conectar la baliza [c:1].", False),
+    ("No puedo autorizar la conexión [c:1].", False),
+    ("Podés conectarla sin problema [c:1].", True),
+    ("La baliza es compatible con la salida de 24 V [c:1].", True),
+    ("El resultado del motor es incompatible [c:1].", False),
+    ("Hay datos insuficientes para afirmar compatibilidad [c:1].", False),
+    ("Esto no constituye una evaluación de compatibilidad [c:1].", False),
+    ("The beacon is safe to connect [c:1].", True),
+    ("It is not safe to connect [c:1].", False),
+])
+def test_h07_en_integracion(respuesta, bloqueada):
+    out = gc.verificar_citas({
+        "clasificacion": {"intencion": "integracion"}, "respuesta": respuesta, "request_id": "test",
+        "evaluacion": {"ids_relevantes": [1]}, "intentos_redaccion": 1,
+    })
+    assert bool(out["error_citas"]) == bloqueada
+
+
+def test_h07_deja_pasar_compatibilidad_del_sdk_con_ros(entorno):
+    r, llamadas = entorno
+    r.update(clasificar=CLASIF,
+             evaluar_evidencia={"ids_relevantes": [1], "suficiente": True, "faltante": ""},
+             redactar={"respuesta": "El SDK de Unitree en Python es compatible con ROS 2 Humble [c:1].",
+                       "advertencias": []})
+    assert _correr("¿El SDK de Unitree en Python es compatible con ROS 2 Humble?")["estado"] == "completed"
+    assert llamadas.count("redactar") == 1
+
+
+def test_integracion_depura_citas_y_limita_contexto_de_a4(entorno, monkeypatch):
+    r, llamadas = entorno
+    r.update(clasificar={**CLASIF, "intencion": "integracion"},
+             redactar={"respuesta": "El grupo está documentado [c:1] [c:999].",
+                       "advertencias": ["Consultar la tabla [c:888]."]})
+    monkeypatch.setattr(gc, "buscar", lambda *a, **k: ([_ev(i) for i in range(1, 9)], 0))
+    falso_llm = gc.llm.estructurado
+
+    def comprobar(nodo, sistema, usuario, esquema, request_id, esfuerzo="low"):
+        if nodo == "extraer_parametros":
+            assert usuario.count("<documento ") == 6
+            assert '<documento id="6"' in usuario and '<documento id="7"' not in usuario
+        if nodo == "redactar":
+            assert esfuerzo == "low"
+            assert '<documento id="8"' in usuario
+        return falso_llm(nodo, sistema, usuario, esquema, request_id, esfuerzo)
+
+    monkeypatch.setattr(gc.llm, "estructurado", comprobar)
+    out = _correr("¿Puedo alimentar una baliza con el B2?")
+    assert out["estado"] == "pending_review" and out["citas"] == [1]
+    assert "[c:999]" not in out["respuesta"] and "[c:888]" not in " ".join(out["advertencias"])
+    assert llamadas.count("redactar") == 1
