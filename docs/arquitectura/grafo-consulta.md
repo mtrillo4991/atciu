@@ -2,11 +2,11 @@
 
 Fuente: `backend/app/graph/consulta.py` (`construir_grafo()`), `backend/app/graph/prompts.py`, `backend/app/llm.py`.
 
-## 1. Diagrama del grafo real
+## 1. Los 12 nodos del grafo
 
 ```mermaid
 flowchart TD
-    S((START)) --> G["guard_input<br/><i>determinístico</i><br/>validar_texto → validar_cuota"]
+    S((START)) --> G["guard_input<br/><i>determinístico</i><br/>validar_sesion → validar_texto → validar_cuota"]
     G -->|"ruta_guard:<br/>estado == 'failed'"| F
     G -->|"ruta_guard:<br/>si no"| C["clasificar 🤖 A1<br/>Clasificacion · effort=low"]
     C -->|"ruta_intencion:<br/>intencion ∈ {precio, fuera_de_alcance}"| RF["respuesta_fija<br/><i>determinístico</i><br/>RESPUESTA_PRECIO / RESPUESTA_FUERA"]
@@ -21,8 +21,8 @@ flowchart TD
     E -->|"ruta_evidencia:<br/>ids_relevantes no vacío"| RD["redactar 🤖 A5<br/>Redaccion · effort=medium<br/>intentos_redaccion += 1"]
     SE --> F
     RD --> V["verificar_citas<br/><i>determinístico</i><br/>regex [c:ID] ⊆ evidencias y ≥ 1 cita"]
-    V -->|"ruta_citas:<br/>error_citas y estado ≠ needs_evidence<br/>(reintento con el error en el prompt)"| RD
-    V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>consulta general agotada ⇒ needs_evidence<br/>integración ⇒ pending_review"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · uso_llm · eventos_auditoria<br/>log consulta_finalizada"]
+    V -->|"ruta_citas:<br/>error_citas e intentos &lt; 2<br/>(reintento con el error en el prompt)"| RD
+    V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>consulta general agotada ⇒ needs_evidence<br/>integración ⇒ pending_review"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · chequeos de integración · auditoría<br/>log consulta_finalizada"]
     F --> X((END))
 
     classDef llm fill:#fde68a,stroke:#b45309,color:#000;
@@ -66,35 +66,42 @@ Una excepción no controlada (OpenAI o Postgres caídos) **no** pasa por `finali
 
 | Campo | Tipo | Escribe | Uso |
 |---|---|---|---|
-| `request_id` | `str` | `estado_inicial` | `CON-AAAAMMDD-XXXXXX`; clave de `tareas` y de los logs |
+| `request_id` | `str` | `estado_inicial` | `CON-AAAAMMDD-<32 hex>`; sufijo aleatorio de 128 bits; identifica la consulta y correlaciona los logs |
+| `tarea_id` | `str` | extraer_parametros | `INT-AAAAMMDD-<32 hex>`; sufijo aleatorio de 128 bits; identifica el informe |
 | `usuario` | `dict` | `estado_inicial` | `{id, username, rol}` de la sesión de Streamlit |
 | `consulta` | `str` | `estado_inicial` | Texto del usuario |
-| `estado` | `str` | guard_input, respuesta_fija, sin_evidencia, verificar_citas | `completed` · `needs_evidence` · `data_insufficient` · `failed` |
+| `estado` | `str` | guard_input, respuesta_fija, sin_evidencia, verificar_citas | `completed` · `needs_evidence` · `data_insufficient` · `failed` · `pending_review` |
 | `motivo_bloqueo` | `str` | guard_input | `vacia` · `demasiado_larga` · `inyeccion` · `rate_limit` · `presupuesto` |
 | `clasificacion` | `dict` | clasificar | `Clasificacion.model_dump()` |
 | `evidencias` | `list[Evidencia]` | recuperar | Dataclass: `chunk_id, fuente_id, titulo, url, seccion, contenido, nivel_acceso, origen, es_secundaria, variantes, score` |
 | `evaluacion` | `dict` | evaluar_evidencia | `EvaluacionEvidencia` con `ids_relevantes` filtrados contra los recuperados |
+| `parametros_extraidos`, `datos_integracion` | `list[dict]`, `dict` | extraer_parametros, resolver_robot | Componentes citados y datos visibles del catálogo y la interfaz |
+| `chequeos`, `resultado_compat` | `list[dict]`, `str` | compat_engine | Tensión, corriente por grupo y puerto cuando aplica y niveles lógicos, con faltantes y fuentes |
 | `respuesta` | `str` | guard_input, respuesta_fija, sin_evidencia, redactar, verificar_citas | Texto mostrado al usuario |
 | `advertencias` | `list[str]` | redactar (+ `AVISO_INTEGRACION` si intención `integracion`) | Precauciones |
 | `citas` | `list[int]` | verificar_citas | IDs de chunk validados, ordenados |
 | `error_citas` | `str` | verificar_citas | Motivo del rechazo; dispara el reintento |
 | `intentos_redaccion` | `int` | estado_inicial (0), redactar (+1) | Corte del reintento |
-| `uso` | `Annotated[list, operator.add]` | clasificar, recuperar, evaluar_evidencia, redactar | `llm.Uso(nodo, modelo, tokens_in, tokens_out, costo_usd, duracion_ms)`; reductor acumulativo |
+| `uso` | `Annotated[list, operator.add]` | clasificar, recuperar, evaluar_evidencia, extraer_parametros, redactar | `llm.Uso(nodo, modelo, tokens_in, tokens_out, costo_usd, duracion_ms)`; reductor acumulativo |
 | `pasos` | `Annotated[list, operator.add]` | todos los nodos | `(nodo, ms)`; reductor acumulativo; alimenta la UI y el log final |
 
 ## 3. Contratos Pydantic de salida del LLM
 
-Se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JSON Schema estricto y devuelve `output_parsed`. Si es `None`, `llm.estructurado` lanza `ValueError`.
+Se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JSON Schema estricto y devuelve `output_parsed`. Si es `None`, `llm.estructurado` lanza `SalidaInvalida`. Si el proveedor informó el uso, el grafo lo persiste antes de propagar el error.
 
 | Contrato | Nodo | Campos | Validación adicional en código |
 |---|---|---|---|
 | `Clasificacion` | clasificar (A1) | `intencion: Literal["comercial_tecnica","tecnica","desarrollo","integracion","precio","fuera_de_alcance"]` · `variantes: list[Literal["GO2-AIR","GO2-PRO","GO2-X","GO2-EDU","B2","G1","G1-EDU"]]` · `consulta_busqueda: str` (palabras clave en inglés) · `motivo: str` | El `Literal` impide variantes inventadas; la ruta la decide `ruta_intencion` |
 | `EvaluacionEvidencia` | evaluar_evidencia (A2) | `ids_relevantes: list[int]` · `suficiente: bool` · `faltante: str` | `ids_relevantes` se intersecta con los `chunk_id` recuperados ("nunca confiar en IDs del LLM") |
+| `Extraccion` | extraer_parametros (A4) | Lista de componentes con fabricante, número de parte y parámetros eléctricos opcionales con ID de fragmento | Se filtran citas ajenas al contexto, datos del robot y cargas que no corresponden a la consulta |
 | `Redaccion` | redactar (A5) | `respuesta: str` (con `[c:ID]`) · `advertencias: list[str]` | `verificar_citas` exige ≥ 1 cita y que todas existan entre las evidencias |
 
-Observaciones del código (no son errores, pero conviene conocerlas):
+Comportamientos del grafo
 - `ruta_evidencia` usa solo `ids_relevantes`; el campo `suficiente` se guarda pero no cambia la ruta. Con evidencia parcial se redacta igual y el redactor debe declarar lo faltante.
-- `redactar` recibe solo los fragmentos relevantes, pero `verificar_citas` valida contra **todas** las evidencias recuperadas.
+- En consultas generales se valida contra los fragmentos entregados a A5. En integración A4 recibe hasta 6 fragmentos y A5 usa todos los recuperados. Se verifican citas en la respuesta y en las advertencias. Una integración sin evidencias puede quedar pendiente sin citas.
+- La cuota se reserva antes de contar bajo `pg_advisory_xact_lock(usuario_id)`. El rechazo revierte la reserva mediante un savepoint. El consumo de llamadas se registra a medida que ocurre.
+- Si faltan cargas solicitadas, los chequeos de corriente quedan en `data_insufficient`. Con solo corriente típica se puede detectar un exceso, pero para confirmar compatibilidad hace falta la máxima.
+- La aprobación se registra desde la UI con `graph/aprobacion.py` sobre el informe persistido. El grafo no conserva memoria conversacional ni reutiliza respuestas.
 
 ## Diferencias con la Entrega 1
 

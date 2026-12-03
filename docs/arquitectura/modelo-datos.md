@@ -106,7 +106,7 @@ erDiagram
         origen_dato origen
     }
     tareas {
-        text id PK "CON-AAAAMMDD-XXXXXX"
+        text id PK "CON o INT, fecha y 32 hex"
         text tipo "consulta | integracion"
         estado_tarea estado
         bigint solicitante_id FK
@@ -148,7 +148,7 @@ erDiagram
     }
     uso_llm {
         bigint id PK
-        text request_id "sin FK: CON-... o ingesta-..."
+        text request_id "sin FK, CON o ingesta"
         bigint usuario_id FK "nullable"
         text nodo
         text modelo
@@ -207,11 +207,18 @@ Fuera del esquema `atciu`: `atciu_meta.aplicados(archivo PK, sha256, aplicado_en
 
 | Tabla | Escribe | Lee |
 |---|---|---|
-| `usuarios` | `scripts/crear_usuarios.py` | login (`streamlit_app.py`), `ingesta_cargar.py` |
+| `usuarios` | `scripts/crear_usuarios.py` | `security/autenticacion.py` (login y revalidación de sesión), `ingesta_cargar.py` |
 | `documentos`, `robot_*`, `interfaces`, `grupos_alimentacion`, `componentes` | seeds SQL | `ingesta_cargar.py`, `busqueda.py` (documentos) |
 | `documento_versiones`, `documento_chunks` | `ingesta_cargar.py` | `busqueda.py` |
-| `tareas`, `uso_llm`, `eventos_auditoria` | `finalizar` del grafo, `ingesta_cargar.py`, seeds | `guard.validar_cuota` (uso_llm) |
-| `chequeos_compatibilidad`, `aprobaciones` | ninguna todavía | ninguna todavía (UC-01 pendiente) |
+| `tareas` | `finalizar` persiste la consulta o el informe pendiente; `aprobacion.decidir` actualiza su estado | `aprobacion.pendientes`, `decidir`, `estados_propios` |
+| `chequeos_compatibilidad` | `finalizar` registra reglas, parámetros con fuente, resultado y faltantes | `aprobacion.pendientes` |
+| `aprobaciones` | `aprobacion.decidir` guarda una decisión de ingeniería por versión de informe | `aprobacion.decidir` verifica idempotencia |
+| `uso_llm` | `guard.validar_cuota` reserva cupo; `registrar_uso` e `ingesta_cargar.py` registran consumo | `guard.validar_cuota` cuenta solicitudes y suma el gasto diario |
+| `eventos_auditoria` | Autenticación, `finalizar`, `aprobacion.decidir`, ingesta y seeds | `autenticar` cuenta fallos de login de los últimos 15 minutos |
+
+Los IDs nuevos son `CON-AAAAMMDD-<32 hex>` e `INT-AAAAMMDD-<32 hex>`, con sufijos aleatorios de 128 bits. Para un informe de integración, `tareas.resultado.request_id` enlaza el ID `INT` con el ID `CON` usado en consumo y logs. `decidir` bloquea la tarea, comprueba versión y solicitante, y confirma la aprobación, el estado `approved` o `rejected` y el evento `revisar_integracion` en la misma transacción.
+
+La reserva de cuota usa un advisory lock transaccional por usuario antes del savepoint. Ante rechazo se revierte el savepoint. Los intentos de login se serializan por nombre de usuario y quedan en auditoría aunque se cierre el navegador.
 
 ## Diferencias con la Entrega 1
 
@@ -228,4 +235,4 @@ Fuera del esquema `atciu`: `atciu_meta.aplicados(archivo PK, sha256, aplicado_en
 | Consumo y costos | Tabla nueva `uso_llm` (no estaba entre las entidades mínimas) |
 
 ---
-Fuente: generado a partir del código en el commit 4f266a0
+Fuente: generado a partir del código en el commit ab52fd1
