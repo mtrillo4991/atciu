@@ -69,7 +69,7 @@ OWASP Top 10 para LLM (2025) = LLMxx; OWASP API Security Top 10 (2023) = APIx.
 |---|---|---|---|
 | H01 | Corregido | `registrar_uso()` persiste cada llamada (LLM y embeddings) apenas ocurre; `finalizar` ya no inserta consumo | `test_grafo_consulta.py` (fixture) |
 | H02 | Corregido | `showErrorDetails = "none"` (verificado en `streamlit/elements/exception.py`: `false` ⇒ traza visible) | `security/test_configuracion_segura.py` |
-| H03 | Corregido | `validar_cuota` inserta una reserva antes de contar, en la misma conexión: consultas simultáneas se ven entre sí. Probado contra la DB con límite 2: la 3.ª consulta se bloquea | prueba manual registrada en el REGISTRO |
+| H03 | Corregido | `validar_cuota` serializa las reservas por usuario con un bloqueo transaccional. Inserta antes de contar y compara el gasto real acumulado con el presupuesto diario | `security/test_cuota.py::test_cuota_reserva_antes_de_contar` (DB simulada) |
 | H04 | Corregido | Modelo sin tarifa ⇒ se cobra con la tarifa más cara de la tabla | `security/test_configuracion_segura.py` |
 | H05 / H10 | Corregido | El guard bloquea etiquetas de delimitador con atributos o espacios; `neutralizar_delimitadores()` impide que un documento abra o cierre `<documento>`/`<consulta>` | `security/test_configuracion_segura.py` |
 | H06 (1) | Corregido | El verificador valida contra los fragmentos entregados al redactor, no contra todo lo recuperado; evidencia parcial ⇒ advertencia | `test_grafo_consulta.py` |
@@ -77,7 +77,28 @@ OWASP Top 10 para LLM (2025) = LLMxx; OWASP API Security Top 10 (2023) = APIx.
 | H14 | Corregido parcialmente | Toda consulta que pasa la validación de texto deja una reserva y cuenta para el rate limit; las bloqueadas por inyección no llegan al LLM | — |
 | H15 | Corregido | `connect_timeout=10` y `statement_timeout=15 s` | tests de integración |
 | H07 | Mitigado (día 4) | `verificar_citas` filtra afirmaciones de aptitud en la respuesta y advertencias de todas las rutas de redacción. El informe eléctrico se calcula por separado y la revisión humana se registra en DB. El filtro por patrones tiene cobertura parcial del lenguaje natural. | `test_grafo_consulta.py` |
-| H08 | Aceptado | Contraseñas demo aleatorias de 16 caracteres; bloqueo persistente por usuario queda como mejora | — |
-| H09, H11, H13, H16–H18 | Pendientes de evaluación (día 5, OWASP) | — | — |
+| H08 | Corregido en código | Cinco fallos por nombre de usuario en 15 min bloquean el acceso. PostgreSQL serializa por usuario, incluso si es inexistente. Auditoría de fallos y éxitos sin contraseña. La migración 005 indexa el conteo | `security/test_autenticacion.py::test_login_persistente_por_usuario`, `security/test_interfaz_segura.py::test_login_muestra_error_generico` |
+| H09 | Corregido | `markdown_seguro()` escapa `[ ] ( ) < > !` de la salida del LLM antes de `st.markdown`: imágenes y enlaces se muestran como texto y el navegador no hace solicitudes; se conservan negritas, listas, avisos de color y citas numeradas. (Codex había propuesto texto literal monoespaciado; Claude lo cambió por la pérdida de legibilidad, relevante para Nielsen) | `security/test_interfaz_segura.py::test_render_respuesta_neutraliza_imagenes_y_enlaces_y_conserva_cita`, `test_markdown_seguro_no_deja_sintaxis_de_imagen_ni_enlace` |
+| H11 | Mitigado | NFKC, eliminación de caracteres invisibles, casefold, mapeo acotado de homoglifos y patrones para frases dirigidas al asistente. Se quitó el bloqueo del término aislado «modo desarrollador» para permitir preguntas sobre SDK | `security/test_guard_normalizacion.py` |
+| H13 | Corregido | Se comprueban rol y estado activo antes de consultar, listar pendientes o decidir. La interfaz también revalida antes de mostrar el historial y borra la sesión ante revocación | `security/test_autenticacion.py::test_guard_consulta_revalida_antes_de_usar_cuota`, `::test_revision_revoca_la_sesion_antes_de_acceder_a_tareas`, `security/test_interfaz_segura.py::test_sesion_revocada_limpia_historial_y_avisa` |
+| H16 | Propuesta manual | `006_rol_app_minimo.sql` crea `atciu_app` inicialmente sin LOGIN y con permisos limitados. El aplicador excluye el archivo. La credencial y el cambio de rol de conexión quedan a cargo del despliegue | `security/test_despliegue_seguro.py::test_rol_propuesto_queda_fuera_del_aplicador` (exclusión, sin aplicar SQL) |
+| H17 | Configurado | Hook de gitleaks para los cambios preparados y CI en push y PR con tests offline y escaneo del historial. El hook local requiere `pre-commit install` | `security/test_despliegue_seguro.py::test_ci_y_hook_cubren_tests_offline_y_gitleaks` (configuración estática) |
+| H18 | Mitigado | IDs de consulta e informe con 128 bits aleatorios | `security/test_despliegue_seguro.py::test_request_id_usa_128_bits` |
 
-Requisito operativo fuera del código: límite de gasto mensual en el proyecto de OpenAI de ATCIU (PLAN §5).
+El bloqueo de login por nombre permite agotar deliberadamente los intentos de una cuenta conocida. Nombres distintos pueden seguir generando filas de auditoría. La verificación de sesión se realiza al iniciar cada operación y, para revisiones, se conserva el bloqueo de fila durante la transacción. Una consulta de IA ya iniciada puede seguir procesándose si se revoca el acceso durante la ejecución.
+
+El filtro de inyección directa es heurístico y tiene cobertura parcial de sinónimos y homoglifos. El control de gasto diario usa consumo observado y una reserva de costo cero, por lo que llamadas en curso pueden superar el presupuesto antes de que se registre su consumo. Sigue vigente el requisito operativo de límite de gasto mensual en el proyecto de OpenAI de ATCIU (PLAN §5).
+
+La validación del rol propuesto queda pendiente en PostgreSQL con los permisos efectivos del entorno, incluidos los de `PUBLIC`. La concesión sobre `usuarios.id` cubre el requisito de UPDATE para `SELECT FOR SHARE` y se limita a una columna de identidad `GENERATED ALWAYS`.
+
+## Mapa OWASP final
+
+Controles verificados offline para las categorías indicadas. [OWASP LLM Top 10 2025](https://genai.owasp.org/llm-top-10/) · [OWASP API Security Top 10 2023](https://api-security.owasp.org/editions/2023/en/0x00-header/).
+
+| Riesgo | Control cubierto | Archivo y función | Test |
+|---|---|---|---|
+| LLM01:2025 Inyección de prompts | Normalización y detección de patrones de inyección directa. El grafo bloquea los casos detectados antes del LLM | `backend/app/security/guard.py:validar_texto`, `backend/app/graph/consulta.py:guard_input` | `security/test_guard_normalizacion.py::test_detecta_inyeccion_normalizada`, `test_grafo_consulta.py::test_inyeccion_se_bloquea_sin_llamar_al_llm` |
+| LLM05:2025 Manejo inadecuado de la salida | Markdown de la respuesta escapado (sin imágenes ni enlaces), citas verificadas y filtro de afirmaciones de aptitud | `security/markdown_seguro.py:markdown_seguro`, `streamlit_app.py:render_respuesta`, `security/salida_compatibilidad.py:afirma_aptitud` | `security/test_interfaz_segura.py::test_render_respuesta_neutraliza_imagenes_y_enlaces_y_conserva_cita` |
+| LLM10:2025 Consumo sin límites / API4:2023 Consumo irrestricto de recursos | Bloqueo transaccional, reserva previa al conteo y umbrales por minuto y gasto diario | `backend/app/security/guard.py:validar_cuota` | `security/test_cuota.py::test_cuota_reserva_antes_de_contar` |
+| API2:2023 Autenticación rota | Bloqueo persistente por usuario, auditoría y mensaje genérico | `backend/app/security/autenticacion.py:autenticar`, `streamlit_app.py:login` | `security/test_autenticacion.py::test_login_persistente_por_usuario`, `security/test_interfaz_segura.py::test_login_muestra_error_generico` |
+| API5:2023 Autorización rota a nivel de función | Revalidación de rol y estado activo antes de listar informes pendientes o decidir | `backend/app/graph/aprobacion.py:pendientes`, `backend/app/graph/aprobacion.py:decidir` | `security/test_autenticacion.py::test_revision_revoca_la_sesion_antes_de_acceder_a_tareas`, `test_aprobacion.py::test_decision_idempotente_transaccional` |
