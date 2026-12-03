@@ -62,13 +62,13 @@ def test_nivel_restringido_inaccesible_para_todos():
 
 
 def test_no_quedan_precios_vigentes():
-    """Decisión 2/12/2026: ATCIU no maneja precios; ningún documento sintético vigente contiene VALORES de precio,
-    margen o stock (las menciones a la regla 'no se manejan precios' sí están permitidas)."""
+    """Decisión 2/12/2026: ATCIU no maneja precios; ningún documento vigente (público ni sintético) contiene VALORES
+    de precio, margen o stock (las menciones a la regla 'no se manejan precios' sí están permitidas).
+    Ampliado el 3/12: la prueba en producción mostró el precio del G1 en las fuentes citadas."""
     with conectar() as c:
         n = c.execute("""select count(*) n from documento_chunks c join documento_versiones v on v.id = c.version_id
                          and v.vigente join documentos d on d.id = v.documento_id
-                         where d.origen = 'sintetico'
-                           and c.contenido ~* '(USD|US\\$|\\$)\\s*[0-9]|margen[^.\\n]*[0-9]+\\s*%|stock:\\s*[0-9]'""").fetchone()["n"]
+                         where c.contenido ~* '(USD|US\\$|\\$)\\s*[0-9]|margen[^.\\n]*[0-9]+\\s*%|stock:\\s*[0-9]'""").fetchone()["n"]
     assert n == 0
 
 

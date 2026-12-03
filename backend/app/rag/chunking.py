@@ -63,10 +63,22 @@ def _partir(texto: str) -> list[str]:
     return partes
 
 
+# Decisión 2/12/2026: ATCIU no maneja precios. Las páginas oficiales publican filas de precio
+# ("Price(Tax and freight excluded) — Go2 AIR: $1600 ..."); se eliminan en la ingesta, antes de los embeddings.
+_LINEA_PRECIO = re.compile(r"^\s*(price|precio)\b|(US\s?\$|USD|\$)\s*[0-9]", re.IGNORECASE)
+
+
+def quitar_precios(texto: str) -> str:
+    return "\n".join(linea for linea in texto.splitlines() if not _LINEA_PRECIO.search(linea))
+
+
 def dividir(bloques: list[Bloque], fuente_id: str, titulo: str) -> list[Chunk]:
     chunks = []
     for bloque in bloques:
-        for parte in _partir(bloque.texto):
+        texto = quitar_precios(bloque.texto)
+        if not texto.strip():
+            continue
+        for parte in _partir(texto):
             # Encabezado de contexto: mejora la recuperación y deja la cita autocontenida.
             contenido = f"[{fuente_id} · {titulo} · {bloque.seccion}]\n{parte}"
             chunks.append(Chunk(len(chunks), bloque.seccion, contenido, detectar_variantes(contenido, fuente_id)))

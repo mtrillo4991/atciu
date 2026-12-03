@@ -63,3 +63,12 @@ def test_codigo_se_corta_por_funcion():
     src = b"import x\n\nclass SportClient:\n    def Move(self, vx):\n        pass\n    def StandUp(self):\n        pass\n"
     secciones = [b.seccion for b in extraer_codigo(src, "py")]
     assert any("Move (move)" in s for s in secciones) and any("StandUp (stand up)" in s for s in secciones)
+
+
+def test_quitar_precios_elimina_filas_de_precio_y_conserva_el_resto():
+    from app.rag.chunking import quitar_precios
+    texto = ("Battery Life — G1: About 2h\n"
+             "Price(Tax and Shipping cost excluded) — G1: US $13.5K; G1 EDU: Contact sales\n"
+             "Price（Tax and freight excluded） — Go2 AIR: $1600; Go2 PRO: $2800\n"
+             "Charger — G1: 54V 5A")
+    assert quitar_precios(texto) == "Battery Life — G1: About 2h\nCharger — G1: 54V 5A"
