@@ -1,16 +1,39 @@
 """Conexión a PostgreSQL (Supabase). Todas las consultas usan el esquema 'atciu'."""
 from contextlib import contextmanager
+from threading import Lock
 
-import psycopg
 from psycopg.rows import dict_row
 
 from app.config import database_url
 
+_pool = None
+_pool_lock = Lock()
+
+
+def _obtener_pool():
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            from psycopg_pool import ConnectionPool
+
+            _pool = ConnectionPool(
+                database_url(),
+                min_size=1,
+                max_size=5,
+                timeout=10,
+                check=ConnectionPool.check_connection,
+                kwargs={
+                    "row_factory": dict_row,
+                    "prepare_threshold": None,
+                    "connect_timeout": 10,
+                    "options": "-c search_path=atciu,public -c statement_timeout=15000",
+                },
+                open=True,
+            )
+        return _pool
+
 
 @contextmanager
 def conectar():
-    # prepare_threshold=None: el pooler de Supabase no admite prepared statements persistentes.
-    # connect_timeout / statement_timeout: si el pooler o una consulta se cuelgan, la UI no queda bloqueada.
-    with psycopg.connect(database_url(), row_factory=dict_row, prepare_threshold=None, connect_timeout=10,
-                         options="-c search_path=atciu,public -c statement_timeout=15000") as conn:
+    with _obtener_pool().connection() as conn:
         yield conn
