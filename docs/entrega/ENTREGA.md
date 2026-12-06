@@ -39,6 +39,31 @@ Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimiz
 - **Modelo de datos** ([ER y restricciones](../arquitectura/modelo-datos.md)): versiones de documento con aprobación obligatoria antes de publicarse, fragmentos con `vector(1536)` y `tsvector`, interfaces y componentes con su fuente, tareas, chequeos, aprobaciones idempotentes y consumo por llamada.
 - **Decisiones registradas**: [ADR 0001 — monolito Streamlit](../adr/0001-monolito-streamlit.md) y [ADR 0002 — GraphRAG pospuesto](../adr/0002-graphrag.md).
 
+
+### 1.1 Diagrama de componentes (frontend, backend, inferencia, caché y base de datos)
+
+<!-- diagrama: ../arquitectura/arquitectura.md 1 horizontal -->
+
+### 1.2 Grafo de consulta (LangGraph, 12 nodos)
+
+<!-- diagrama: ../arquitectura/grafo-consulta.md 1 -->
+
+### 1.3 UML de secuencia: autenticación y revalidación
+
+<!-- diagrama: ../arquitectura/secuencia-consulta.md 1 -->
+
+### 1.4 UML de secuencia: consulta e informe de integración (contratos y excepciones)
+
+<!-- diagrama: ../arquitectura/secuencia-consulta.md 2 -->
+
+### 1.5 UML de secuencia: revisión humana de un informe
+
+<!-- diagrama: ../arquitectura/secuencia-consulta.md 3 -->
+
+### 1.6 Modelo de datos (entidad-relación)
+
+<!-- diagrama: ../arquitectura/modelo-datos.md 1 horizontal -->
+
 ## 2. Stack tecnológico justificado
 
 | Componente | Tecnología seleccionada | Justificación técnica (frente a alternativas) |

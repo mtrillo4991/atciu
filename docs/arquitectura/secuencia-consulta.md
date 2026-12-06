@@ -21,7 +21,7 @@ sequenceDiagram
         A-->>ST: usuario sin hash o rechazo
     end
     alt login válido
-        ST->>ST: guarda usuario e historial vacío en session_state; rerun
+        ST->>ST: guarda usuario e historial vacío en session_state y hace rerun
     else rechazo
         ST-->>U: mensaje genérico después de 1 s
     end
@@ -51,11 +51,11 @@ sequenceDiagram
     ST->>LG: stream de actualizaciones con request_id CON
     LG->>LG: guard_input revalida sesión y valida texto
     opt texto válido
-        LG->>PG: advisory lock por usuario, savepoint, reserva y conteo en uso_llm
+        LG->>PG: validar_cuota() en una sentencia: advisory lock por usuario, reserva y conteo en uso_llm
         alt supera cuota o presupuesto
-            LG->>PG: revierte la reserva al savepoint bajo el mismo lock
+            PG-->>LG: la función revierte la reserva (subtransacción) y devuelve el motivo
         else cupo disponible
-            LG->>PG: confirma reserva
+            PG-->>LG: permitido, reserva confirmada
         end
     end
     alt guard rechaza
@@ -66,7 +66,7 @@ sequenceDiagram
             LG->>LG: respuesta_fija
         else consulta con recuperación
             LG->>OA: embedding de consulta
-            LG->>PG: búsqueda por texto y, si hay embedding, por vector; filtros SQL
+            LG->>PG: búsqueda por texto y, si hay embedding, por vector, con filtros SQL
             LG->>LG: fusión RRF y selección de fragmentos
             alt integración
                 opt hay evidencias
@@ -91,7 +91,7 @@ sequenceDiagram
             end
         end
     end
-    LG->>PG: finalizar persiste tarea y auditoría; integración agrega chequeos y queda pending_review
+    LG->>PG: finalizar persiste tarea y auditoría, integración agrega chequeos y queda pending_review
     LG-->>ST: actualizaciones por nodo
     ST->>ST: guarda resultado en historial y ejecuta rerun
     ST-->>U: respuesta con markdown_seguro, citas numeradas, fuentes y metadatos
