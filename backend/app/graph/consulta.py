@@ -14,15 +14,18 @@ Nodos con LLM: clasificar, evaluar_evidencia, extraer_parametros, redactar. El r
 """
 import json
 import operator
+import os
 import re
 import secrets
 import time
+import unicodedata
 from typing import Annotated, Literal, TypedDict
 
+import httpx
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from app import llm
+from app import llm, llm_local
 from app.db.conexion import conectar
 from app.graph import prompts
 from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
@@ -39,6 +42,10 @@ CODIGOS_VARIANTE = ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-ED
 Codigo = Literal["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
 Intencion = Literal["comercial_tecnica", "tecnica", "desarrollo", "integracion", "precio", "fuera_de_alcance"]
 MAX_INTENTOS_REDACCION = 2
+SENALES_PRECIO = re.compile(
+    r"\b(?:precios?|cotizacion(?:es)?|cotizar|cuanto\s+(?:sale|cuesta)|stock|"
+    r"entrega\s+inmediata|disponibilidad\s+para\s+entrega|price|quote)\b"
+)
 
 
 # ---------------------------------------------------------------- contratos de salida del LLM
@@ -125,11 +132,45 @@ def guard_input(e: Estado) -> Estado:
     return {"pasos": _paso("guard_input", t0)}
 
 
+def _clasificar_local(e: Estado, sistema: str, usuario: str) -> tuple[Clasificacion | None, list]:
+    try:
+        salida, uso = llm_local.estructurado("clasificar", sistema, usuario, Clasificacion)
+    except httpx.TimeoutException:
+        motivo = "timeout"
+    except (httpx.HTTPError, httpx.InvalidURL):
+        motivo = "error_http"
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        motivo = "respuesta_o_configuracion_invalida"
+    else:
+        usos = registrar_uso(e, [uso])
+        if salida is not None:
+            return salida, usos
+        log_evento(evento="clasificador_respaldo", request_id=e["request_id"], motivo="salida_invalida")
+        return None, usos
+    log_evento(evento="clasificador_respaldo", request_id=e["request_id"], motivo=motivo)
+    return None, []
+
+
+def _hay_senal_precio(consulta: str) -> bool:
+    texto = unicodedata.normalize("NFKD", consulta.casefold())
+    texto = "".join(c for c in texto if unicodedata.category(c) not in ("Mn", "Cf"))
+    return bool(SENALES_PRECIO.search(texto))
+
+
 def clasificar(e: Estado) -> Estado:
     t0 = time.perf_counter()
-    salida, uso = _estructurado(e, "clasificar", prompts.CLASIFICADOR.format(codigos=", ".join(CODIGOS_VARIANTE)),
-                                   f"<consulta>\n{e['consulta']}\n</consulta>", Clasificacion, e["request_id"])
-    return {"clasificacion": salida.model_dump(), "uso": registrar_uso(e, [uso]), "pasos": _paso("clasificar", t0)}
+    sistema = prompts.CLASIFICADOR.format(codigos=", ".join(CODIGOS_VARIANTE))
+    usuario = f"<consulta>\n{e['consulta']}\n</consulta>"
+    local = os.getenv("CLASIFICADOR_PROVEEDOR", "openai") == "ollama"
+    salida, usos = _clasificar_local(e, sistema, usuario) if local else (None, [])
+    if salida is None:
+        salida, uso = _estructurado(e, "clasificar", sistema, usuario, Clasificacion, e["request_id"])
+        usos += registrar_uso(e, [uso])
+    if local and salida.intencion != "precio" and _hay_senal_precio(e["consulta"]):
+        motivo = "señal explícita de precio o stock"
+        log_evento(evento="clasificador_barrera_precio", request_id=e["request_id"], motivo=motivo)
+        salida = salida.model_copy(update={"intencion": "precio", "motivo": motivo})
+    return {"clasificacion": salida.model_dump(), "uso": usos, "pasos": _paso("clasificar", t0)}
 
 
 def respuesta_fija(e: Estado) -> Estado:

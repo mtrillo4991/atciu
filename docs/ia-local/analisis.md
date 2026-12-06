@@ -42,11 +42,23 @@ En CPU, la carga inicial y la generación compiten por recursos con Streamlit y 
 
 ## Propuesta de arquitectura híbrida
 
-- **A1 local.** Evaluar el cambio de proveedor con el corpus fijo y revisar las confusiones de mayor impacto antes de habilitarlo. Mantener el guard de entrada y verificar las palabras clave con consultas de recuperación.
+- **A1 local opcional.** Activar con `CLASIFICADOR_PROVEEDOR=ollama`. El proveedor predeterminado es `openai`. El guard se ejecuta antes de A1 y la salida de Ollama se valida con el contrato `Clasificacion`. Si Ollama agota el timeout, falla la llamada o devuelve una salida inválida, A1 usa OpenAI y registra `clasificador_respaldo` con el motivo, sin el texto de la consulta. En modo Ollama, incluso tras el respaldo, una señal explícita como «cotización», «stock» o «entrega inmediata» fuerza la ruta de precio si A1 devolvió otra intención. El cambio se registra como `clasificador_barrera_precio`. El consumo local se registra en `uso_llm` con tokens, duración y costo de API cero. **Prueba de punta a punta (6/12/2026, misma notebook, grafo completo contra Supabase y OpenAI):** con qwen2.5:3b, A1 tardó 13,1 s en frío (carga del modelo) y 3,7 s con el modelo ya cargado; la consulta técnica completa tardó 27,2 s en frío, contra unos 13 s con A1 en la nube. La consulta de stock fue a la respuesta fija de precio en 7,6 s. Con `OLLAMA_URL` apuntando a un puerto sin Ollama, cada consulta registró `clasificador_respaldo` (`error_http`) y respondió con A1 en la nube (12,8 s y 5,0 s), sin errores visibles. Conclusión práctica: el modo híbrido funciona y degrada bien, pero solo conviene con el modelo precargado (`ollama run` previo o `keep_alive`) y nunca en Streamlit Community Cloud, que no tiene Ollama.
 - **Embeddings locales.** Evaluar un modelo como `nomic-embed-text` en una etapa posterior. El índice actual usa `vector(1536)` con embeddings de OpenAI. Si el nuevo modelo entrega otra dimensión, crear almacenamiento con esa dimensión, regenerar los vectores de todos los fragmentos, reconstruir el índice HNSW y cambiar el vectorizador de consultas junto con el índice. Incluso con dimensiones iguales, cada modelo genera su propio espacio vectorial. Validar la recuperación sobre el índice nuevo antes del cambio. La búsqueda textual puede conservar su índice.
 - **A4 y redacción con citas en nube.** Mantener A4 en nube para extraer magnitudes, unidades y citas hasta validar una alternativa con casos de integración. Mantener también la redacción con citas y su verificación. El motor de reglas sigue evaluando los parámetros y la decisión de integración sigue en manos de ingeniería.
 
 ## Cómo reproducir
+
+Para iniciar la app con A1 local, ejecutá desde la raíz del repositorio con Ollama activo, `qwen2.5:3b` instalado y la configuración habitual de PostgreSQL y OpenAI disponible en el entorno:
+
+```bash
+CLASIFICADOR_PROVEEDOR=ollama \
+OLLAMA_URL=http://localhost:11434 \
+OLLAMA_MODELO=qwen2.5:3b \
+OLLAMA_TIMEOUT_S=20 \
+.venv/bin/python -m streamlit run streamlit_app.py
+```
+
+Desde la app, enviá una consulta técnica y una de entrega inmediata. Verificá el consumo local en `uso_llm` y la respuesta fija de precio para la segunda consulta. Para comprobar el respaldo, reiniciá la app con `OLLAMA_URL` apuntando a un puerto local sin Ollama y repetí la consulta. Buscá `clasificador_respaldo` por `request_id` y comprobá el consumo de OpenAI para A1.
 
 Desde la raíz del repositorio, con Ollama activo y los modelos ya instalados:
 

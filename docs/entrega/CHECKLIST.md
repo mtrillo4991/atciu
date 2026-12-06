@@ -1,0 +1,55 @@
+# Checklist de la entrega de ATCIU
+
+Los estados corresponden a la evidencia disponible en este worktree. Las comprobaciones en servicios externos y la entrega al campus quedan abiertas.
+
+| Requisito de la consigna | Estado | Evidencia o trabajo faltante |
+|---|---|---|
+| Aplicación desplegada en producción | cumplido | URL declarada, capturas y logs históricos de Streamlit Community Cloud. [Evidencia de producción](../evidencia/README.md) |
+| Aplicación activa y funcional al momento de la corrección, con ingreso para docentes | a cargo de Martín | Verificar en incógnito, despertar la app si hibernó, comprobar el flujo y entregar el acceso por canal privado. [Accesos](ENTREGA.md#tabla-de-acceso-directo) · [Guía de corrección](../../README.md#para-el-corrector) |
+| Todo el código en repositorio público de GitHub o GitLab | pendiente | El [README](../../README.md) declara la URL de GitHub. Confirmar acceso público sin sesión y que la rama publicada contenga la versión entregada. |
+| Historial progresivo de commits reales de co-work | cumplido | Historial local con commits sucesivos y [registro cronológico](../cowork/REGISTRO.md). Confirmar que el historial sea visible en el repositorio publicado. |
+| Entrega al campus sin archivos comprimidos | a cargo de Martín | Usar el acceso al repositorio de la [tabla](ENTREGA.md#tabla-de-acceso-directo) al realizar la entrega. |
+| Código modular sanitizado con mocks si hay confidencialidad o patente | cumplido | El caso académico usa fuentes públicas y datos sintéticos. [README](../../README.md) · [Datos de ejemplo](../../data/seed/docs/) |
+| Portada institucional y ficha con nombre, integrante, rol técnico, dominio y destinatario | cumplido | [Portada y ficha](ENTREGA.md) |
+| Tabla obligatoria de accesos en la primera página | cumplido | La [tabla](ENTREGA.md#tabla-de-acceso-directo) figura en el bloque inicial de la portada. Si se exporta, comprobar la paginación del formato final. |
+| Enlaces verificables al repositorio, producción y consola, logs, Swagger o dashboard | pendiente | La [tabla](ENTREGA.md#tabla-de-acceso-directo) contiene las URL declaradas y enlaces locales a los logs. Falta comprobar el acceso a los destinos desde la versión publicada. |
+| Resumen ejecutivo de hasta 250 palabras con necesidad, arquitectura de co-work y valor medible | cumplido | [Resumen](ENTREGA.md#resumen-ejecutivo-abstract) con recuento en comentario HTML y fuentes de las mediciones. |
+| Sección 1 · Diagrama de frontend, backend, motor de inferencia, caché y base de datos | cumplido | [Componentes y caché](../arquitectura/arquitectura.md). El backend se invoca dentro del monolito. |
+| Sección 1 · UML con métodos, contratos serializados y excepciones | cumplido | [Secuencias](../arquitectura/secuencia-consulta.md) · [Contratos del grafo](../arquitectura/grafo-consulta.md#3-contratos-pydantic-de-salida-del-llm) · [Modelo de datos](../arquitectura/modelo-datos.md) |
+| Sección 2 · Tabla obligatoria con seis componentes y alternativas | cumplido | [Tabla en la entrega](ENTREGA.md#2-stack-tecnológico-justificado) · [Justificación completa](../arquitectura/stack.md) |
+| Sección 2 · Frontend: perfil, interactividad y tiempos de renderizado | pendiente | Perfil e interactividad documentados. Falta medición específica del renderizado. [Stack](../arquitectura/stack.md) |
+| Sección 2 · Backend: rendimiento asíncrono, concurrencia y latencia a LLM | pendiente | Se documenta la ejecución por sesión, el pool y la latencia observada. Falta una caracterización bajo carga concurrente. [Stack](../arquitectura/stack.md) · [Trazas](../evidencia/README.md) |
+| Sección 2 · Base de datos: ACID y almacenamiento vectorial | cumplido | [Stack](../arquitectura/stack.md) · [Modelo de datos](../arquitectura/modelo-datos.md) |
+| Sección 2 · IA: ventana de contexto, costo por millón y calidad de razonamiento | pendiente | Hay tarifas, uso de contexto observado, ejemplos y benchmark de A1. Faltan ventana nominal documentada y evaluación comparativa del flujo RAG completo. [Stack](../arquitectura/stack.md) · [Benchmark](../ia-local/benchmark/resumen.md) |
+| Sección 2 · Orquestación: estado, memoria y dependencias | cumplido | [Stack](../arquitectura/stack.md) · [Grafo](../arquitectura/grafo-consulta.md) |
+| Sección 2 · Hosting: disponibilidad, costo mensual y CI/CD | cumplido | [Stack](../arquitectura/stack.md) · [ADR](../adr/0001-monolito-streamlit.md) · [CI](../../.github/workflows/ci.yml) |
+| Sección 3.1 · Mínimo tres capturas: login, flujo central y salida de IA | cumplido | [Login](../evidencia/capturas/00_login.png) · [Consulta](../evidencia/capturas/01a_consulta_tecnica_g1.png) · [Respuesta con fuentes](../evidencia/capturas/01b_consulta_tecnica_g1_fuentes_sin_precio.png) |
+| Sección 3.2 · Logs reales con HTTP 200, tiempos en ms y tokens consumidos | cumplido | [Traza HTTP y eventos JSON](../evidencia/logs/log_produccion_httpx.txt) · [Logs por nodo](../evidencia/logs/log_produccion_2026-12-03.txt) |
+| Sección 3.2 · Payloads JSON recibidos | pendiente | Los logs contienen telemetría estructurada. Falta una muestra sanitizada del payload recibido que pueda correlacionarse con la traza. [Trazas](ENTREGA.md#32-trazas-de-terminal-y-logs-de-producción) |
+| Sección 4 · Prueba con usuario real y resultados | a cargo de Martín | Está el [guion y planilla](../ux/guion_prueba_usuario.txt). Falta realizar o incorporar la sesión con resultados y evidencias observadas. |
+| Sección 4 · Evaluar y respaldar al menos cinco heurísticas de Nielsen | pendiente | [Tabla preparada](ENTREGA.md#4-evaluación-uxui-y-heurísticas-de-nielsen) para visibilidad, lenguaje del dominio, control, prevención y reconocimiento de errores. Faltan los juicios Sí / Parcial / No contrastados con evidencia. |
+| Sección 5 · Log con mínimo cuatro riesgos mitigados en código, tipo y medida | cumplido | [Log](ENTREGA.md#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final). Cuota por usuario, gitleaks en CI y filtrado por rol tienen respaldo. Falta evidencia de anonimización de entradas sensibles y de cuota por IP, medidas ilustradas en la consigna. |
+| Sección 6 · Tabla de herramientas realmente usadas, uso y evaluación crítica | cumplido | [Tabla](ENTREGA.md#6-registro-crítico-de-co-work-en-el-desarrollo) · [Equipos, aportes y fallos](../cowork/seccion6_herramientas.md) · [Registro](../cowork/REGISTRO.md) |
+| Sección 6 · Un párrafo personal sobre qué parte habría demorado el triple y en qué fallo grave tuvo que intervenir el programador | a cargo de Martín | [Marcador de reflexión](ENTREGA.md#reflexión-obligatoria-de-co-work) y [notas para la reflexión](../cowork/REGISTRO.md#notas-para-la-reflexión-final). |
+| Sección 7 · Sustitución de llamadas en nube por IA local y costo por token | cumplido | [Análisis de A1 y embeddings](../ia-local/analisis.md#1-qué-componentes-de-la-nube-se-pueden-sustituir) |
+| Sección 7 · Viabilidad comercial offline y datos dentro de la organización | cumplido | [Análisis de negocio](../ia-local/analisis.md#2-qué-aporta-al-negocio) |
+| Sección 7 · Aprendizaje profesional sobre VRAM, cuantización y longitud de contexto | cumplido | [Análisis de hardware](../ia-local/analisis.md#3-qué-cambia-en-la-práctica-profesional) |
+| Sección 7 · Límites de latencia, memoria y razonamiento complejo | cumplido | [Análisis de límites](../ia-local/analisis.md#4-qué-limitaciones-concretas-tiene) · [Benchmark](../ia-local/benchmark/resumen.md) |
+| Sección 8 · Matriz con criterios, pesos, mínimos y columna de evidencia, sin autocalificación | cumplido | [Matriz de evaluación](ENTREGA.md#8-matriz-de-evaluación-final) |
+| Guía visual · Identidad profesional y estética sobria en portada, presentación o anexos | cumplido | [Portada tipográfica](ENTREGA.md) y [capturas de la aplicación](../evidencia/capturas/). Si se incorpora una imagen de identidad, seguir el perfil profesional y la escena de revisión de telemetría de la guía. |
+
+## Opcionales de la consigna
+
+| Requisito opcional | Estado | Evidencia o condición |
+|---|---|---|
+| Video demo de hasta tres minutos ante restricciones insalvables de conectividad | pendiente | Sin video adjunto. Aplica únicamente bajo la condición de la consigna. [Tabla de acceso](ENTREGA.md#tabla-de-acceso-directo) |
+| Captura de Ollama con una consulta ligada al modelo de datos | cumplido | [Clasificación de consulta sobre el B2](../evidencia/capturas/06b_ollama_prompt_completo.png) · [Contexto del ensayo](../ia-local/captura_ollama.md) |
+
+## Actualizaciones tras integrar las otras ramas
+
+| Mejora | Estado | Evidencia o trabajo faltante |
+|---|---|---|
+| Latencia | pendiente | Incorporar las nuevas mediciones y contrastarlas con el objetivo y la [muestra histórica](../evidencia/README.md). |
+| Evaluación del RAG | pendiente | Incorporar resultados y alcance del ensayo; actualizar la justificación de calidad en el stack. [Stack actual](../arquitectura/stack.md) |
+| A1 local con Ollama | pendiente | Diferenciar benchmark aislado de ejecución en la app. Actualizar arquitectura, stack y análisis con evidencia de la integración. [Benchmark existente](../ia-local/benchmark/resumen.md) |
+| Panel de uso | pendiente | Incorporar evidencia del panel y un acceso directo si queda disponible para el corrector. [Trazas actuales](ENTREGA.md#32-trazas-de-terminal-y-logs-de-producción) |

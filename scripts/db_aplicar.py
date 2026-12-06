@@ -16,7 +16,10 @@ from app.db.conexion import conectar  # noqa: E402
 CARPETAS = [RAIZ / "backend/app/db/migrations", RAIZ / "backend/app/db/seed"]
 
 
-MIGRACIONES_MANUALES = {"migrations/006_rol_app_minimo.sql"}
+MIGRACIONES_MANUALES = {
+    "migrations/006_rol_app_minimo.sql",
+    "migrations/008_panel_lectura.sql",
+}
 
 
 def descubrir_archivos():
