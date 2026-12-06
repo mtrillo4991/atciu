@@ -145,7 +145,7 @@ Esquema de trabajo: Claude Code fue el agente principal (planificó, probó cont
 
 ### Reflexión obligatoria de co-work
 
-[COMPLETAR MARTÍN: reflexión en primera persona]
+Mi experiencia en programación está principalmente orientada a sistemas embebidos, trabajando con plataformas como Arduino, ESP32 y MSP430, por lo que el desarrollo del frontend y la organización de la base de datos me hubieran llevado, sin el uso de IA, al menos el triple de tiempo. Delegar estas tareas me permitió concentrarme en definir y validar el funcionamiento del backend y la integración de los distintos componentes del sistema. Durante la preparación de los datos, tuve que corregir errores de la IA que me asistía en el desarrollo, como la inclusión de indicadores LED inexistentes en el robot B2 y la interpretación incorrecta de sus capacidades de alimentación eléctrica, que podía generar falsos resultados de compatibilidad. Por otro lado, al probar la aplicación en producción, detecté que algunas fuentes citadas mostraban precios, aunque el asistente no debía proporcionar esa información. Este bug silencioso no era detectado por los tests automáticos, ya que solo contemplaban documentos sintéticos. Para solucionarlo, se incorporó un filtro durante la ingesta de documentos y se amplió el alcance de los tests a todas las fuentes. Esta experiencia me permitió comprender que, aunque la IA acelera considerablemente el desarrollo, la intervención humana sigue siendo indispensable para garantizar la confiabilidad del producto final.
 
 ## 7. Parte 2: IA local en el proyecto (LLMs / SLMs)
 

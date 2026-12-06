@@ -30,7 +30,7 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Sección 4 · Evaluar y respaldar al menos cinco heurísticas de Nielsen | pendiente | [Tabla preparada](ENTREGA.md#4-evaluación-uxui-y-heurísticas-de-nielsen) para visibilidad, lenguaje del dominio, control, prevención y reconocimiento de errores. Faltan los juicios Sí / Parcial / No contrastados con evidencia. |
 | Sección 5 · Log con mínimo cuatro riesgos mitigados en código, tipo y medida | cumplido | 6 riesgos con medida en código y enlace al archivo. [Log](ENTREGA.md#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final). No hay cuota por IP ni anonimización de entradas: la cuota es por usuario autenticado y el corpus es público o sintético |
 | Sección 6 · Tabla de herramientas realmente usadas, uso y evaluación crítica | cumplido | [Tabla](ENTREGA.md#6-registro-crítico-de-co-work-en-el-desarrollo) · [Equipos, aportes y fallos](../cowork/seccion6_herramientas.md) · [Registro](../cowork/REGISTRO.md) |
-| Sección 6 · Un párrafo personal sobre qué parte habría demorado el triple y en qué fallo grave tuvo que intervenir el programador | a cargo de Martín | [Marcador de reflexión](ENTREGA.md#reflexión-obligatoria-de-co-work) y [notas para la reflexión](../cowork/REGISTRO.md#notas-para-la-reflexión-final). |
+| Sección 6 · Un párrafo personal sobre qué parte habría demorado el triple y en qué fallo grave tuvo que intervenir el programador | cumplido | [Reflexión de Martín](ENTREGA.md#reflexión-obligatoria-de-co-work) (206 palabras), contrastada con el [registro](../cowork/REGISTRO.md) |
 | Sección 7 · Sustitución de llamadas en nube por IA local y costo por token | cumplido | [Análisis de A1 y embeddings](../ia-local/analisis.md#1-qué-componentes-de-la-nube-se-pueden-sustituir) |
 | Sección 7 · Viabilidad comercial offline y datos dentro de la organización | cumplido | [Análisis de negocio](../ia-local/analisis.md#2-qué-aporta-al-negocio) |
 | Sección 7 · Aprendizaje profesional sobre VRAM, cuantización y longitud de contexto | cumplido | [Análisis de hardware](../ia-local/analisis.md#3-qué-cambia-en-la-práctica-profesional) |
@@ -59,6 +59,5 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Tarea | Responsable |
 |---|---|
 | Prueba con usuario real y tabla de Nielsen (sección 4) | Martín (prueba) + Claude (tabla) |
-| Reflexión de co-work (sección 6) | Martín |
 | Rotar las contraseñas demo y enviarlas por canal privado | Martín |
 | Exportar a PDF con enlaces absolutos a GitHub | Claude |
