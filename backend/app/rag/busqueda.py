@@ -69,12 +69,19 @@ def fusion_rrf(rankings: list[list[int]], k: int = K_RRF) -> dict[int, float]:
     return puntajes
 
 
-_FILTRO = """
+FILTRO_FRAGMENTOS = """
     from documento_chunks c
     join documento_versiones v on v.id = c.version_id and v.vigente
     where c.nivel_acceso = any(%(niveles)s::atciu.nivel_acceso[])
       and (%(variantes)s::text[] is null or c.variantes && %(variantes)s::text[] or cardinality(c.variantes) = 0)
 """
+
+
+def ranking_textual_sql() -> str:
+    return f"""array(select c.id {FILTRO_FRAGMENTOS}
+                     and c.tsv @@ to_tsquery('simple', %(tsq)s)
+                     order by ts_rank(c.tsv, to_tsquery('simple', %(tsq)s)) desc
+                     limit %(lim)s) as textual"""
 
 
 def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int = 8,
@@ -93,12 +100,11 @@ def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int =
     consultas = []
     if modo != "solo_texto" and embedding is not None:
         params["q"] = a_pgvector(embedding)
-        consultas.append(f"array(select c.id {_FILTRO} order by c.embedding <=> %(q)s::vector limit %(lim)s) as vectorial")
+        consultas.append(f"array(select c.id {FILTRO_FRAGMENTOS} order by c.embedding <=> %(q)s::vector limit %(lim)s) as vectorial")
     tsq = consulta_fts(texto) if modo != "solo_vector" else None
     if tsq:
         params["tsq"] = tsq
-        consultas.append(f"""array(select c.id {_FILTRO} and c.tsv @@ to_tsquery('simple', %(tsq)s)
-                             order by ts_rank(c.tsv, to_tsquery('simple', %(tsq)s)) desc limit %(lim)s) as textual""")
+        consultas.append(ranking_textual_sql())
     if not consultas:
         return [], tokens
     with (conectar() if conexion is None else nullcontext(conexion)) as conn:
