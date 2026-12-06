@@ -14,6 +14,9 @@ App: https://atciu-cygnus.streamlit.app · Hosting: Streamlit Community Cloud ·
 | `04_revisiones_pendientes_antes.png` / `05_revision_registrada_despues.png` | Rol ingeniería: lista de informes y revisión registrada (HITL) |
 | `06a_ollama_prompt_sin_descripciones.png` | Ollama (qwen2.5:3b) en terminal con prompt abreviado: clasifica mal (`precio`). Ver análisis de IA local |
 | `06b_ollama_prompt_completo.png` | Ollama con el prompt completo: clasifica bien (`tecnica`, `B2`) |
+| `07a_panel_uso_costos.png` | Producción, 6/12: panel "Uso y costos" (solo admin): 52 consultas finalizadas en 14 días, USD 0,34 en total, USD 0,0065 por consulta |
+| `07b_panel_costo_latencia.png` | Costo por día y latencia de punta a punta (p50/p95) por tipo e intención. Incluye consultas anteriores a las mejoras de latencia del 6/12 |
+| `07c_panel_nodos_bloqueos.png` | Latencia y tokens promedio por nodo del grafo y bloqueos del guard por motivo (1 inyección bloqueada) |
 
 ## Traza de la consulta `CON-20261203-2984B1` (tabla `atciu.uso_llm` + `tareas.resultado`)
 
