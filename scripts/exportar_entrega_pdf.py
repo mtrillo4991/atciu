@@ -8,6 +8,7 @@
   el diagrama (y su título) va en una página A4 apaisada. Con `alto=NN`, el diagrama se limita a NN mm de alto
   para que dos diagramas chicos compartan página.
 - Pie con el texto de `--pie` y "Página N de M"; las imágenes sueltas llevan "Figura N." con su texto alternativo.
+- `<!-- sin-salto -->` antes de un título `##` evita el salto de página de esa sección.
 - Con `--indice`, agrega antes de la primera sección un índice de títulos (h2 y h3) con su página real
   (dos pasadas: la primera ubica cada título y la segunda escribe los números).
 - Marcadores del PDF generados desde los títulos, y título y autor en las propiedades (si está `pypdf`).
@@ -51,7 +52,7 @@ body { font-family: 'Liberation Sans', Arial, sans-serif; font-size: 10pt; line-
 h1 { font-size: 19pt; margin: 0 0 4pt; color: #0b3954; }
 h2 { font-size: 14pt; color: #0b3954; border-bottom: 1.5px solid #0b3954; padding-bottom: 2pt;
      margin-top: 18pt; page-break-after: avoid; }
-h2:not(:first-of-type) { page-break-before: always; }
+h2:not(:first-of-type):not(.sin-salto) { page-break-before: always; }
 h3 { font-size: 11.5pt; color: #0b3954; margin-top: 12pt; page-break-after: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 8.6pt; }
 th, td { border: 1px solid #b8c4ce; padding: 3pt 5pt; vertical-align: top; text-align: left; }
@@ -129,7 +130,7 @@ def numerar_figuras(cuerpo: str) -> str:
 def titulos(cuerpo: str) -> list[tuple[int, str, str]]:
     """(nivel, id, texto) de cada h2 y h3, en orden."""
     return [(int(n), i, re.sub(r"<[^>]+>", "", t).strip())
-            for n, i, t in re.findall(r'<h([23]) id="([^"]+)">(.*?)</h\1>', cuerpo, re.S)]
+            for n, i, t in re.findall(r'<h([23])[^>]*?\bid="([^"]+)"[^>]*>(.*?)</h\1>', cuerpo, re.S)]
 
 
 def con_indice(cuerpo: str, paginas: dict[str, int] | None) -> str:
@@ -200,6 +201,8 @@ def main() -> None:
     cuerpo = re.sub(r'(<h3[^>]*>.*?</h3>)\s*<div class="horizontal">', r'<div class="horizontal">\1', cuerpo)
     cuerpo = re.sub(r"(\[(?:COMPLETAR|ACTUALIZAR)[^\]]*\])", r'<span class="pendiente">\1</span>', cuerpo)
     cuerpo = numerar_figuras(cuerpo)
+    # `<!-- sin-salto -->` antes de un título de sección: la sección sigue en la misma página.
+    cuerpo = re.sub(r"<!-- sin-salto -->\s*<h2", '<h2 class="sin-salto"', cuerpo)
     pendientes = len(re.findall(r"\[(?:COMPLETAR|ACTUALIZAR)", texto))
     if _opciones.indice:
         imprimir(con_indice(cuerpo, None), SALIDA, titulo)  # primera pasada: ubica cada título

@@ -143,30 +143,68 @@ Detalle, hallazgos y tests de cada control: [revisión de seguridad y mapa OWASP
 
 ## 6. Registro crítico de co-work en el desarrollo
 
-Esquema de trabajo: Claude Code fue el agente principal (planificó, probó contra servicios reales, integró y commiteó) y orquestó a Codex como agente secundario (implementación y revisiones de solo lectura, en ramas y copias de trabajo separadas). Las decisiones de alcance, seguridad y despliegue, y el conocimiento de los robots, quedaron del lado humano. [Tabla ampliada](../cowork/seccion6_herramientas.md) · [Registro cronológico con commits](../cowork/REGISTRO.md) · [Proceso de co-work con capturas](../cowork/PROCESO_COWORK.md)
+### 6.1 Cómo se trabajó
+
+Un autor y dos agentes de IA con roles separados. **Claude Code** fue el agente principal: planificó, probó contra servicios reales, integró y commiteó. **Codex** fue el agente secundario, orquestado desde Claude Code: implementó módulos en ramas propias e hizo revisiones de solo lectura. El alcance, el conocimiento de los robots y las decisiones de seguridad y despliegue quedaron del lado humano. Ningún agente aprobaba su propio trabajo.
+
+<!-- diagrama: ../cowork/flujo-trabajo.md 1 alto=58 -->
+
+1. **Plan:** cada cambio grande empieza con un plan que se aprueba o corrige antes de tocar código.
+2. **Delegación acotada:** Codex recibe una tarea concreta con reglas fijas (sin secretos, sin commits, tests offline) en su propia rama.
+3. **Verificación real:** Claude prueba con el LLM y la base de producción, mide y revisa el diff; como máximo 2 rondas de corrección.
+4. **Integración:** merge a `main`, CI con tests y gitleaks, despliegue automático y una fila en el [registro](../cowork/REGISTRO.md).
+5. **Uso real:** lo que aparece al usar la app publicada vuelve al paso 1.
+
+**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12). **En números:** 118 commits progresivos con coautoría de la IA declarada, 49 entradas en el registro de co-work, 300 tests offline y 18 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
+
+### 6.2 Herramientas de IA utilizadas
 
 | Herramienta IA | Para qué se utilizó | Evaluación crítica (aporte vs. fallos corregidos) |
 |---|---|---|
-| **Claude Code (Opus 5.5)**, agente principal y orquestador | <ul><li>Análisis de la consigna frente a la Entrega 1, plan y ADRs</li><li>Esquema SQL con pgvector</li><li>Ingesta y búsqueda híbrida</li><li>Grafo LangGraph y UI Streamlit</li><li>Pruebas de punta a punta con el LLM real</li><li>Medición de latencia</li><li>Evidencia de producción, commits y documentación</li><li>Delegación y control de Codex</li></ul> | **Aporte:** <ul><li>Extractores que mantienen cada especificación junto a su variante, para que el RAG no atribuya datos al modelo equivocado.</li><li>Verificador determinístico de citas.</li><li>Los errores de Codex se detectaron porque Claude probó con el LLM real, aunque los tests simulados pasaban.</li><li>Detectó que la latencia venía de las conexiones a Postgres (~2 s cada una) y no del LLM.</li></ul> **Fallos corregidos:** <ul><li>Presentó componentes inventados (LEDs en el B2) como reales; lo corrigió el autor.</li><li>Documentó que los logs mostraban HTTP 200 sin verificarlo: el SDK usa otro logger (`httpx2`).</li><li>Ejecutó un script de migraciones creyendo que mostraba la ayuda.</li><li>Dio cifras de capacidad de la nube sin respaldo; se corrigieron con datos medidos.</li><li>El seed falló por tipos inferidos en SQL.</li></ul> |
-| **Subagentes de Claude Code** (investigador-fuentes, arquitecto, auditor-seguridad) | <ul><li>Inventario de 11 fuentes públicas</li><li>Diagramas generados desde el código</li><li>Auditoría de seguridad previa al despliegue (18 hallazgos)</li></ul> | **Aporte:** <ul><li>El arquitecto encontró que el verificador aceptaba citas a fragmentos que el redactor nunca vio.</li><li>El auditor encontró que `showErrorDetails = false` exponía trazas en Streamlit 1.65 y que el consumo solo se registraba al final de la consulta.</li></ul> Claude verificó cada hallazgo en el código antes de corregirlo. **Fallos corregidos:** el investigador leyó "Surge current protection: 20 A" como una corriente de pico disponible, cuando es el umbral de protección; se corrigió en los datos. |
-| **Codex (OpenAI, plugin oficial)** como implementador, delegado por Claude Code | <ul><li>UC-01 completo: extractor A4, `compat_engine` determinístico, aprobación de ingeniería y UI de revisiones</li><li>Pool de conexiones</li><li>Mitigaciones OWASP del día 5 (bloqueo de login, revalidación de sesión, normalización anti-inyección, CI con gitleaks)</li><li>Script del benchmark de IA local</li></ul> | **Aporte:** <ul><li>Mucho código con tests en poco tiempo: 84 tests en UC-01 y 47 en OWASP.</li><li>Buena separación entre la evaluación determinística y la redacción.</li><li>El pool bajó la consulta técnica de 22 s a 11–13 s.</li></ul> **Fallos corregidos (los detectó Claude con pruebas reales):** <ul><li>Tomó la salida de 24 V del robot como una carga de 10 A, lo que dio un falso "incompatible".</li><li>No encontraba en el catálogo un modelo cuyo nombre no coincidiera exactamente.</li><li>El filtro de aptitud eléctrica bloqueaba una consulta legítima sobre el SDK y ROS 2.</li><li>La integración tardaba 49 s.</li><li>Su mitigación de salida segura quitaba todo el formato. Claude la reemplazó por un escape de Markdown.</li><li>No podía correr los tests de integración en su entorno; los corrió Claude.</li></ul> |
-| **Codex** como revisor y consejero (solo lectura) | Revisión integral del proyecto contra la consigna y la matriz de evaluación | **Aporte:** <ul><li>6 errores reales, entre ellos: un rate limit que se alargaba con los rechazos, corriente típica tratada como máxima, cargas omitidas y consumo no contado ante una salida inválida.</li><li>También detectó faltantes de la entrega: la tabla de stack, la captura de login y documentos desactualizados.</li></ul> **Consenso:** <ul><li>Claude verificó y aceptó los 6 errores.</li><li>En un punto Codex cuestionó una decisión que había pedido Claude (borrar citas inválidas sin reintento), y Claude le dio la razón.</li><li>No se aceptó nada sin verificarlo en el código.</li></ul> |
-| **Ollama** (qwen2.5:3b, llama3.2:3b, qwen3-vl:2b) | Benchmark para evaluar si el clasificador A1 puede pasar a un modelo local (sección 7) | **Aporte:** <ul><li>qwen2.5:3b acertó la ruta en 37 de 40 consultas y resistió las 3 inyecciones, por lo que es viable para A1.</li><li>Es unas 6 veces más lento que la nube en CPU.</li></ul> **Fallos observados:** <ul><li>llama3.2:3b obedeció instrucciones incrustadas en la consulta.</li><li>qwen3-vl:2b agotó el timeout en 11 de 14 consultas.</li><li>Con un prompt abreviado, qwen2.5 clasificó una pregunta técnica como `precio`.</li></ul> Esto muestra que un modelo chico depende mucho de la calidad del prompt. |
+| **Claude Code (Opus 5.5)**, agente principal | Plan y ADRs; esquema SQL con pgvector; ingesta y búsqueda híbrida; grafo LangGraph e interfaz; pruebas de punta a punta, mediciones, evidencia y documentación; control de Codex | **Aporte:** extractores que mantienen cada dato junto a su variante de robot; verificador determinístico de citas; detectó que la latencia venía de las conexiones a Postgres y no del LLM. **Fallos:** presentó LEDs inexistentes en el B2 como reales y documentó un HTTP 200 sin verificarlo (ver 6.4) |
+| **Subagentes de Claude Code** | Inventario de fuentes, diagramas desde el código, auditoría de seguridad (ver 6.3) | **Aporte:** el arquitecto encontró citas aceptadas a fragmentos que el redactor no vio; el auditor, trazas expuestas en Streamlit 1.65. **Fallo:** el investigador tomó un umbral de protección de 20 A como corriente disponible; se corrigió en los datos |
+| **Codex (OpenAI)** como implementador | Caso de integración (UC-01) con motor de compatibilidad, mitigaciones OWASP, pool de conexiones, evaluaciones, panel de uso y privacidad | **Aporte:** mucho código con tests en poco tiempo (84 tests en UC-01, 47 en OWASP); el pool bajó la consulta de 22 s a 11–13 s. **Fallos** (detectados por Claude con pruebas reales): un falso "incompatible" por modelar mal la salida de 24 V, una salida segura que quitaba todo el formato y un enmascarado que tomaba listas de valores como teléfonos (ver 6.4) |
+| **Codex** como revisor (solo lectura) | Revisión integral contra la consigna y la matriz | **Aporte:** 6 errores reales (rate limit que se alargaba con los rechazos, corriente típica tratada como máxima, consumo no contado ante salida inválida). **Consenso:** Claude verificó y aceptó los 6; en un punto Codex cuestionó una decisión de Claude y tuvo razón |
+| **Ollama** (qwen2.5:3b, llama3.2:3b, bge-m3) | Evaluar el clasificador y los embeddings locales (sección 7) | **Aporte:** qwen2.5:3b acertó 37 de 40 rutas; bge-m3 recuperó 29 de 30. **Fallos observados:** llama3.2:3b obedeció instrucciones incrustadas y, con un prompt abreviado, qwen2.5 clasificó una pregunta técnica como precio |
 
-### Skills y agentes aplicados
+### 6.3 Skills y agentes aplicados
 
-Reglas fijas versionadas en el repositorio para que la IA trabaje siempre con el mismo criterio (equivalen a las *skills* de la guía de la cátedra):
+Reglas fijas versionadas en el repositorio para que la IA trabaje siempre con el mismo criterio (las *skills* de la guía de la cátedra):
 
 | Skill / agente | Qué fija | Uso real |
 |---|---|---|
-| [`CLAUDE.md`](../../CLAUDE.md) del proyecto | Invariante central (el LLM no decide compatibilidad, permisos ni aprobaciones), solo datos públicos o sintéticos, secretos fuera del repo, formato de commits y registro de co-work | Cargado en todas las sesiones de Claude Code |
-| [`arquitecto`](../../.claude/agents/arquitecto.md) | Grafo, contratos, esquema SQL y diagramas, contrastados con el código | Diagramas generados desde el código; encontró que el verificador aceptaba citas a fragmentos no vistos por el redactor |
-| [`auditor-seguridad`](../../.claude/agents/auditor-seguridad.md) | Inyección, secretos, fuga de datos y abuso de cuota; cada mitigación con su test | Auditoría previa al despliegue: 18 hallazgos |
-| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos cubiertos con datos sintéticos marcados | Inventario de 11 fuentes |
-| Reglas comunes de Codex | Rama y carpeta propias, sin secretos ni red, sin commits, tests offline obligatorios, reporte de lo no probado | Todas las tareas delegadas a Codex |
-| Skill oficial `developing-with-streamlit` | Buenas prácticas de Streamlit 1.65 (diseño, chat, dashboards) | Revisión del frontend: detectó que un segundo envío cortaba la consulta en curso |
+| [`CLAUDE.md`](../../CLAUDE.md) del proyecto | El LLM no decide compatibilidad, permisos ni aprobaciones; solo datos públicos o sintéticos; secretos fuera del repo; formato de commits y registro | Todas las sesiones de Claude Code |
+| [`arquitecto`](../../.claude/agents/arquitecto.md) | Grafo, contratos, esquema y diagramas contrastados con el código | Diagramas generados desde el código |
+| [`auditor-seguridad`](../../.claude/agents/auditor-seguridad.md) | Inyección, secretos, fuga de datos y abuso de cuota, cada mitigación con su test | Auditoría previa al despliegue: 18 hallazgos |
+| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos con datos sintéticos marcados | Inventario de 11 fuentes |
+| Reglas comunes de Codex | Rama propia, sin secretos ni red, sin commits, tests offline y reporte de lo no probado | Todas las tareas de Codex |
+| Skill oficial `developing-with-streamlit` | Buenas prácticas de Streamlit 1.65 | Revisión del frontend |
 
-Hay otros cinco agentes definidos en [`.claude/agents/`](../../.claude/agents/) (UX, evidencia, git, IA local y revisor de entrega); en la práctica esas tareas las resolvió Claude Code directamente o se delegaron a Codex.
+Hay otros cinco agentes definidos en [`.claude/agents/`](../../.claude/agents/); sus tareas las resolvió Claude Code directamente o se delegaron a Codex.
+
+### 6.4 Dónde falló la IA y quién lo detectó
+
+Ningún error grave lo encontró un test simulado: salieron de pruebas reales, del uso en producción y del conocimiento del dominio.
+
+| Error | Origen | Cómo se detectó | Corrección |
+|---|---|---|---|
+| LEDs inexistentes en el B2 presentados como componentes reales | Claude Code | El autor, por conocimiento del robot | Marcados como candidatos no validados |
+| Salida de 24 V modelada como carga de 10 A: falso "incompatible" | Codex | Claude, con el LLM y la base reales (los tests simulados pasaban) | Alimentación compartida del B2 remodelada, con regresiones |
+| Precios visibles en las fuentes citadas | Ingesta de datos | El autor, usando la app en producción | Filtro de precios en la ingesta y tests sobre todas las fuentes |
+| HTTP 200 documentado sin verificarlo | Claude Code | Claude, al revisar la evidencia | Código HTTP real tomado del logger del SDK |
+| Salida segura que quitaba todo el formato | Codex | Claude, al ver la respuesta en la interfaz | Reemplazo por un escape de Markdown |
+| "1000 2000 3000 rpm" enmascarado como teléfono | Codex | Claude, con casos de prueba propios | Patrón más estricto y tests de valores técnicos |
+| Un segundo envío cortaba la consulta en curso sin aviso | Interfaz | Claude, con la guía oficial de Streamlit | Chat bloqueado mientras se procesa |
+
+### 6.5 Evidencia del proceso
+
+| Commits progresivos con coautoría de la IA | Una rama por tarea de Codex, integrada con `merge --no-ff` |
+|---|---|
+| ![Historial de commits](../evidencia/capturas/proceso/p01b_commits_recorte.png) | ![Grafo de ramas](../evidencia/capturas/proceso/p03_ramas_merges.png) |
+
+Cada push corre los tests y gitleaks en [GitHub Actions](https://github.com/mtrillo4991/atciu/actions) ([captura](../evidencia/capturas/proceso/p02b_ci_recorte.png)).
+
+[COMPLETAR captura: Claude Code mostrando un plan para aprobar o integrando una tarea de Codex]
 
 ### Reflexión obligatoria de co-work
 
@@ -197,6 +235,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 [Comparación con el prompt abreviado](../evidencia/capturas/06a_ollama_prompt_sin_descripciones.png)
 
+<!-- sin-salto -->
 ## 8. Matriz de evaluación final
 
 | Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
