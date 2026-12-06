@@ -5,7 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 RAIZ = Path(__file__).resolve().parents[2]
-load_dotenv(RAIZ / ".env")
+if os.getenv("PYTHON_DOTENV_DISABLED") != "1":
+    load_dotenv(RAIZ / ".env")
 
 
 def database_url() -> str:
