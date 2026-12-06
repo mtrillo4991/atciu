@@ -5,7 +5,8 @@
 - Los marcadores [COMPLETAR ...] se resaltan en rojo para que no pasen desapercibidos.
 - `<!-- diagrama: ruta.md N [horizontal] -->` inserta el N-ésimo bloque Mermaid de ese archivo (fuente única) y
   Chrome lo dibuja con mermaid.js antes de imprimir (requiere red para el CDN). Con `horizontal`,
-  el diagrama (y su título) va en una página A4 apaisada.
+  el diagrama (y su título) va en una página A4 apaisada. Con `alto=NN`, el diagrama se limita a NN mm de alto
+  para que dos diagramas chicos compartan página.
 
 Uso (requiere el paquete `markdown`, fuera de requirements.txt porque no lo usa la app):
     python scripts/exportar_entrega_pdf.py [salida.pdf] [--origen docs/ruta.md]
@@ -46,12 +47,13 @@ th { background: #e8eef3; }
 tr { page-break-inside: avoid; }
 td ul { margin: 0; padding-left: 12pt; }
 img { max-width: 100%; border: 1px solid #ccd; margin: 4pt 0; }
-td img { max-height: 70mm; }
+td img { max-height: 62mm; }
 code { font-size: 8.5pt; background: #f2f4f6; padding: 0 2pt; }
 pre { background: #f2f4f6; padding: 6pt; font-size: 8pt; white-space: pre-wrap; }
 a { color: #0b5fa5; text-decoration: none; }
 .mermaid { text-align: center; margin: 6pt 0 12pt; page-break-inside: avoid; }
 .mermaid svg { width: 100% !important; max-width: none !important; height: auto; max-height: 240mm; }
+.mermaid.acotado svg { width: auto !important; max-width: 100% !important; max-height: var(--alto); }
 .pendiente { background: #ffe0e0; color: #b00000; font-weight: bold; }
 """
 
@@ -82,10 +84,11 @@ def insertar_diagramas(texto: str) -> str:
     def reemplazar(m: re.Match) -> str:
         archivo, n = (ORIGEN.parent / m.group(1)).resolve(), int(m.group(2))
         bloques = re.findall(r"```mermaid\n(.*?)```", archivo.read_text(encoding="utf-8"), re.S)
-        diagrama = f'<pre class="mermaid">{html_lib.escape(bloques[n - 1])}</pre>'
+        estilo = f' style="--alto: {m.group(4)}mm"' if m.group(4) else ""
+        diagrama = f'<pre class="mermaid{" acotado" if m.group(4) else ""}"{estilo}>{html_lib.escape(bloques[n - 1])}</pre>'
         return f'<div class="horizontal">{diagrama}</div>' if m.group(3) else diagrama
 
-    return re.sub(r"<!-- diagrama: (\S+) (\d+)( horizontal)? -->", reemplazar, texto)
+    return re.sub(r"<!-- diagrama: (\S+) (\d+)( horizontal)?(?: alto=(\d+))? -->", reemplazar, texto)
 
 
 def main() -> None:
