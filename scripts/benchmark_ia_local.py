@@ -14,7 +14,6 @@ from uuid import uuid4
 
 import httpx
 from openai import OpenAIError
-from pydantic import ValidationError
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "backend"))
@@ -22,7 +21,7 @@ sys.path.insert(0, str(RAIZ / "backend"))
 # Importar el grafo también importa app.config. Usar solo el entorno exportado.
 os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
-from app import llm
+from app import llm, llm_local
 from app.graph.consulta import CODIGOS_VARIANTE, Clasificacion, Intencion
 from app.graph.prompts import CLASIFICADOR
 from app.precios import costo_usd
@@ -56,10 +55,7 @@ def metricas(caso, salida):
 
 
 def parsear(contenido):
-    try:
-        return Clasificacion.model_validate_json(contenido)
-    except ValidationError:
-        return None
+    return llm_local.parsear(contenido, Clasificacion)
 
 
 def mensaje(consulta):
@@ -67,29 +63,7 @@ def mensaje(consulta):
 
 
 def llamar_ollama(cliente, modelo, consulta):
-    respuesta = cliente.post("/api/chat", json={
-        "model": modelo,
-        "messages": [
-            {"role": "system", "content": SISTEMA},
-            {"role": "user", "content": mensaje(consulta)},
-        ],
-        "stream": False,
-        "format": Clasificacion.model_json_schema(),
-        "options": {"temperature": 0},
-    })
-    respuesta.raise_for_status()
-    datos = respuesta.json()
-    contenido = datos["message"]["content"]
-    salida = parsear(contenido)
-    tokens_out = datos.get("eval_count")
-    duracion = datos.get("eval_duration")
-    return salida, {
-        "contenido": contenido,
-        "tokens_in": datos.get("prompt_eval_count"),
-        "tokens_out": tokens_out,
-        "tokens_s": tokens_out * 1e9 / duracion if tokens_out is not None and duracion else None,
-        "costo_usd": 0.0,
-    }
+    return llm_local.llamar_ollama(cliente, modelo, SISTEMA, mensaje(consulta), Clasificacion)
 
 
 def llamar_nube(consulta):
