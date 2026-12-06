@@ -10,6 +10,7 @@ import streamlit as st  # noqa: E402
 
 from app.graph.aprobacion import decidir, estados_propios, pendientes  # noqa: E402
 from app.graph.consulta import estado_inicial, grafo  # noqa: E402
+from app.observability import panel  # noqa: E402
 from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
 from app.security.autenticacion import MENSAJE_LOGIN, SesionRevocada, autenticar, validar_sesion  # noqa: E402
 from app.security.markdown_seguro import markdown_seguro  # noqa: E402
@@ -245,6 +246,47 @@ def procesar(consulta: str) -> None:
     })
 
 
+def uso_y_costos(usuario: dict) -> None:
+    st.title("Uso y costos")
+    st.caption("Últimos 14 días calendario, incluido hoy, según la zona horaria de la base de datos.")
+    try:
+        uso = panel.uso_del_periodo(usuario)
+        consultas = panel.latencia_consultas(usuario)
+        nodos = panel.metricas_nodos(usuario)
+        bloqueos = panel.bloqueos_guard(usuario)
+    except PermissionError:
+        st.error("El panel requiere el rol de administración.")
+        return
+    except Exception:  # noqa: BLE001
+        st.error("No se pudieron consultar las métricas en la base de datos. Probá de nuevo en unos minutos.")
+        return
+
+    if not (uso["consultas"] or uso["llamadas"] or any(bloqueos.values())):
+        st.info("No hay datos de consultas, consumo ni bloqueos del guard en este período.")
+    else:
+        columnas = st.columns(3)
+        columnas[0].metric("Consultas finalizadas", uso["consultas"])
+        columnas[1].metric("Costo total", f"USD {uso['costo_usd']:.6f}")
+        promedio = uso["costo_promedio_usd"]
+        columnas[2].metric("Costo promedio por consulta", f"USD {promedio:.6f}" if promedio is not None else "—")
+        st.caption("El total incluye ingesta. El promedio usa el gasto de consultas y las consultas finalizadas sin bloqueo.")
+        if uso["consultas"] or uso["llamadas"]:
+            st.subheader("Consultas por día")
+            st.bar_chart(uso["dias"], x="dia", y="consultas", x_label="Día", y_label="Consultas")
+            st.subheader("Costo por día")
+            st.line_chart(uso["dias"], x="dia", y="costo_usd", x_label="Día", y_label="USD")
+    if consultas:
+        st.subheader("Latencia de punta a punta por tipo e intención")
+        st.dataframe(consultas, hide_index=True)
+    if nodos:
+        st.subheader("Latencia y tokens promedio por nodo")
+        st.caption("promedio_ms mide el paso completo. La latencia de llamada y los tokens se promedian por llamada registrada.")
+        st.dataframe(nodos, hide_index=True)
+    st.subheader("Bloqueos del guard")
+    st.dataframe([{"Motivo": motivo, "Bloqueos": total} for motivo, total in bloqueos.items()], hide_index=True)
+    st.caption("Logins bloqueados por límite de intentos: la auditoría actual no los registra.")
+
+
 def app() -> None:
     usuario = st.session_state.usuario
     try:
@@ -256,8 +298,13 @@ def app() -> None:
         return
     pagina = "Consulta"
     with st.sidebar:
+        secciones = ["Consulta"]
         if puede_aprobar(usuario["rol"]):
-            pagina = st.radio("Sección", ["Consulta", "Revisiones pendientes"])
+            secciones.append("Revisiones pendientes")
+        if usuario["rol"] == "admin":
+            secciones.append("Uso y costos")
+        if len(secciones) > 1:
+            pagina = st.radio("Sección", secciones)
         st.markdown(f"**{usuario['nombre']}**  \nRol: {ROL_LEGIBLE.get(usuario['rol'], usuario['rol'])}")
         if st.button("Nueva conversación", width="stretch"):
             st.session_state.historial = []
@@ -272,6 +319,9 @@ def app() -> None:
 
     if pagina == "Revisiones pendientes":
         revisiones_pendientes(usuario)
+        return
+    if pagina == "Uso y costos":
+        uso_y_costos(usuario)
         return
 
     st.title("ATCIU")

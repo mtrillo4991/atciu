@@ -85,3 +85,63 @@ def test_error_de_consulta_sobrevive_al_rerun(monkeypatch):
     assert request_id in app.error[0].value and "detalle privado" not in app.error[0].value
     next(boton for boton in app.button if boton.label == "Nueva conversación").click().run()
     assert not app.error
+
+
+@pytest.mark.parametrize("rol, opciones", [
+    ("admin", ["Consulta", "Uso y costos"]),
+    ("ingenieria", ["Consulta", "Revisiones pendientes"]),
+    ("comercial", []),
+])
+def test_acceso_al_panel_desde_radio(monkeypatch, rol, opciones):
+    monkeypatch.setattr("app.security.autenticacion.validar_sesion", lambda _: None)
+    app = AppTest.from_file(streamlit_app.__file__)
+    app.session_state["usuario"] = {"id": 7, "nombre": "Demo", "rol": rol}
+    app.session_state["historial"] = []
+    app.run()
+
+    assert not app.exception
+    assert (app.sidebar.radio[0].options if app.sidebar.radio else []) == opciones
+
+
+@pytest.mark.parametrize("situacion", ["datos", "vacio", "error", "denegado"])
+def test_panel_uso_y_costos(monkeypatch, situacion):
+    from datetime import date
+
+    from app.observability import panel
+
+    monkeypatch.setattr("app.security.autenticacion.validar_sesion", lambda _: None)
+    if situacion in ("error", "denegado"):
+        error = RuntimeError if situacion == "error" else PermissionError
+        monkeypatch.setattr(panel, "uso_del_periodo", Mock(side_effect=error("detalle privado")))
+    else:
+        cantidad = int(situacion == "datos")
+        monkeypatch.setattr(panel, "uso_del_periodo", lambda _: {
+            "dias": [{"dia": date(2026, 12, 6), "consultas": cantidad, "costo_usd": 0.0}],
+            "consultas": cantidad, "llamadas": cantidad, "costo_usd": 0.0,
+            "costo_promedio_usd": 0.0 if cantidad else None,
+        })
+        monkeypatch.setattr(panel, "latencia_consultas", lambda _: (
+            [{"tipo": "consulta", "intencion": "tecnica", "p50_ms": 5, "p95_ms": 9}] if cantidad else []
+        ))
+        monkeypatch.setattr(panel, "metricas_nodos", lambda _: (
+            [{"nodo": "clasificar", "promedio_ms": 5, "promedio_tokens_in": 7}] if cantidad else []
+        ))
+        monkeypatch.setattr(panel, "bloqueos_guard", lambda _: {"inyeccion": 0})
+    app = AppTest.from_file(streamlit_app.__file__)
+    app.session_state["usuario"] = {"id": 7, "nombre": "Demo", "rol": "admin"}
+    app.session_state["historial"] = []
+    app.run()
+    app.sidebar.radio[0].set_value("Uso y costos").run()
+
+    assert not app.exception
+    assert app.title[0].value == "Uso y costos"
+    if situacion == "datos":
+        assert len(app.metric) == 3
+        assert len(app.dataframe) == 3
+        assert len(app.get("vega_lite_chart")) == 2
+    elif situacion == "vacio":
+        assert "No hay datos" in app.info[0].value
+    else:
+        esperado = "base de datos" if situacion == "error" else "rol de administración"
+        assert esperado in app.error[0].value
+        assert "detalle privado" not in app.error[0].value
