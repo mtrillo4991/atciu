@@ -133,7 +133,7 @@ Detalle, hallazgos y tests de cada control: [revisión de seguridad y mapa OWASP
 
 ## 6. Registro crítico de co-work en el desarrollo
 
-Esquema de trabajo: Claude Code fue el agente principal (planificó, probó contra servicios reales, integró y commiteó) y orquestó a Codex como agente secundario (implementación y revisiones de solo lectura, en ramas y copias de trabajo separadas). Martín decidió alcance, seguridad y despliegue, y aportó el conocimiento de los robots. [Tabla ampliada](../cowork/seccion6_herramientas.md) · [Registro cronológico con commits](../cowork/REGISTRO.md)
+Esquema de trabajo: Claude Code fue el agente principal (planificó, probó contra servicios reales, integró y commiteó) y orquestó a Codex como agente secundario (implementación y revisiones de solo lectura, en ramas y copias de trabajo separadas). Martín decidió alcance, seguridad y despliegue, y aportó el conocimiento de los robots. [Tabla ampliada](../cowork/seccion6_herramientas.md) · [Registro cronológico con commits](../cowork/REGISTRO.md) · [Proceso de co-work con capturas](../cowork/PROCESO_COWORK.md)
 
 | Herramienta IA | Para qué se utilizó | Evaluación crítica (aporte vs. fallos corregidos) |
 |---|---|---|
