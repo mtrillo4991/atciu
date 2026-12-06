@@ -6,7 +6,10 @@ Garantías (en SQL, no en el prompt):
 Si no hay embedding de la consulta (p. ej. OpenAI caído), degrada a solo texto completo.
 """
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
+
+from psycopg import Connection
 
 from app.db.conexion import conectar
 from app.rag.embeddings import a_pgvector, embeber
@@ -14,6 +17,8 @@ from app.security.rbac import niveles_permitidos
 
 K_CANDIDATOS = 30
 K_RRF = 60  # constante estándar de Reciprocal Rank Fusion
+K_PRODUCCION = 10
+MODOS_BUSQUEDA = ("hibrida", "solo_texto", "solo_vector")
 
 
 @dataclass
@@ -38,6 +43,11 @@ es son ser esta este estos estas eso esa ese hay tiene tienen puedo puede pueden
 me mi mis mas más muy ya no si sí antes despues después desde hasta cuanto cuánto cuanta cuánta
 the of and or to in on for with is are be can how what which from by at an it this that
 """.split())
+
+
+def texto_busqueda(consulta_busqueda: str, consulta: str) -> str:
+    """Combina las palabras clave de A1 con la consulta original."""
+    return f"{consulta_busqueda} {consulta}"
 
 
 def consulta_fts(texto: str) -> str | None:
@@ -68,10 +78,13 @@ _FILTRO = """
 
 
 def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int = 8,
-           embedding: list[float] | None = None, usar_embeddings: bool = True) -> tuple[list[Evidencia], int]:
-    """Devuelve (evidencias ordenadas, tokens de embedding consumidos)."""
+           embedding: list[float] | None = None, usar_embeddings: bool = True,
+           modo: str = "hibrida", conexion: Connection | None = None) -> tuple[list[Evidencia], int]:
+    """Devuelve evidencias ordenadas y tokens. Acepta una conexión gestionada por el llamador."""
+    if modo not in MODOS_BUSQUEDA:
+        raise ValueError(f"Modo de búsqueda desconocido: {modo}")
     tokens = 0
-    if embedding is None and usar_embeddings:
+    if modo != "solo_texto" and embedding is None and usar_embeddings:
         try:
             vecs, tokens = embeber([texto])
             embedding = vecs[0]
@@ -79,17 +92,17 @@ def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int =
             embedding = None
     params = {"niveles": list(niveles_permitidos(rol)), "variantes": variantes or None, "lim": K_CANDIDATOS}
     consultas = []
-    if embedding is not None:
+    if modo != "solo_texto" and embedding is not None:
         params["q"] = a_pgvector(embedding)
         consultas.append(f"array(select c.id {_FILTRO} order by c.embedding <=> %(q)s::vector limit %(lim)s) as vectorial")
-    tsq = consulta_fts(texto)
+    tsq = consulta_fts(texto) if modo != "solo_vector" else None
     if tsq:
         params["tsq"] = tsq
         consultas.append(f"""array(select c.id {_FILTRO} and c.tsv @@ to_tsquery('simple', %(tsq)s)
                              order by ts_rank(c.tsv, to_tsquery('simple', %(tsq)s)) desc limit %(lim)s) as textual""")
     if not consultas:
         return [], tokens
-    with conectar() as conn:
+    with (conectar() if conexion is None else nullcontext(conexion)) as conn:
         rankings = conn.execute("select " + ", ".join(consultas), params).fetchone()
         puntajes = fusion_rrf(list(rankings.values()))
         mejores = sorted(puntajes, key=puntajes.get, reverse=True)[:k]

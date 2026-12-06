@@ -28,7 +28,7 @@ from app.graph import prompts
 from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
 from app.observability.registro import log_evento
 from app.precios import costo_usd
-from app.rag.busqueda import Evidencia, buscar
+from app.rag.busqueda import K_PRODUCCION, Evidencia, buscar, texto_busqueda
 from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
 from app.security.autenticacion import validar_sesion
@@ -141,9 +141,8 @@ def respuesta_fija(e: Estado) -> Estado:
 def recuperar(e: Estado) -> Estado:
     t0 = time.perf_counter()
     c = e["clasificacion"]
-    # Consulta técnica en inglés (A1) + original: el corpus mezcla idiomas y código.
-    texto = f"{c['consulta_busqueda']} {e['consulta']}"
-    evidencias, tokens = buscar(texto, e["usuario"]["rol"], variantes=c["variantes"] or None, k=10)
+    texto = texto_busqueda(c["consulta_busqueda"], e["consulta"])
+    evidencias, tokens = buscar(texto, e["usuario"]["rol"], variantes=c["variantes"] or None, k=K_PRODUCCION)
     uso = [llm.Uso("recuperar", MODELO_EMBEDDINGS, tokens, 0, costo_usd(MODELO_EMBEDDINGS, tokens), 0)] if tokens else []
     log_evento(evento="recuperacion", request_id=e["request_id"], fragmentos=len(evidencias),
                fuentes=sorted({ev.fuente_id for ev in evidencias}))
