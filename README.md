@@ -12,6 +12,8 @@ Plataforma interna (caso académico) para el Área de Robótica de Cygnus Electr
 | Arquitectura y UML | [docs/arquitectura/](docs/arquitectura/) |
 | Revisión de seguridad (OWASP) | [docs/seguridad/revision-pre-deploy.md](docs/seguridad/revision-pre-deploy.md) |
 | Trazas / logs | [docs/evidencia/logs/](docs/evidencia/logs/) · capturas en [docs/evidencia/capturas/](docs/evidencia/capturas/) |
+| Manual de usuario | [docs/manual/MANUAL_USUARIO.md](docs/manual/MANUAL_USUARIO.md) |
+| Proceso de co-work con IA | [docs/cowork/PROCESO_COWORK.md](docs/cowork/PROCESO_COWORK.md) · [registro cronológico](docs/cowork/REGISTRO.md) |
 | Documentación API | No aplica: monolito Streamlit sin API REST pública (ver [ADR 0001](docs/adr/0001-monolito-streamlit.md)) |
 
 ## Principio de diseño
