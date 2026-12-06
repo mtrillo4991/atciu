@@ -96,6 +96,7 @@ Leyenda: 🤖 = nodo que llama al LLM. Línea punteada = ruta condicional altern
 | Ingesta | `rag/extraccion.py`, `rag/chunking.py`, `rag/embeddings.py`, `scripts/ingesta_*.py` | Extracción por formato, chunking con variante, embeddings, versión por sha256, publicación solo con aprobador de ingeniería | Determinístico (usa embeddings) |
 | Persistencia | `db/conexion.py`, `db/migrations`, `db/seed`, `scripts/db_aplicar.py` | Préstamo por operación del pool local de psycopg (1–5 conexiones, espera de hasta 10 s, `prepare_threshold=None`), esquema `atciu` fuera de PostgREST | Determinístico |
 | Observabilidad | `observability/registro.py`, tablas `uso_llm`, `eventos_auditoria`, `tareas` | Logs JSON en stdout por llamada y por consulta (ms, tokens, costo, pasos); persistencia por consulta | Determinístico |
+| Panel de uso y costos | `observability/panel.py`, `streamlit_app.py` | Panel de solo lectura para administración con agregados de consultas, consumo, latencias y bloqueos del guard de los últimos 14 días | Determinístico |
 | Costos | `precios.py` | Tarifa de referencia por modelo → `costo_usd` | Determinístico |
 
 ## 3. Frontera IA vs. determinístico
