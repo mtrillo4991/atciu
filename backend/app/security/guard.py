@@ -61,31 +61,19 @@ def validar_texto(texto: str) -> ResultadoGuard:
     return ResultadoGuard(True)
 
 
-def validar_cuota(usuario_id: int, request_id: str) -> ResultadoGuard:
-    """Reserva la consulta y luego cuenta, en la misma transacción.
+_MENSAJES_CUOTA = {
+    "rate_limit": "Alcanzaste el límite de consultas por minuto. Esperá un momento.",
+    "presupuesto": "Se alcanzó el presupuesto diario de consultas con IA para tu usuario.",
+}
 
-    El bloqueo por usuario serializa las reservas antes del conteo. Una consulta
-    interrumpida también queda contada. El costo real se registra después de cada llamada.
-    """
+
+def validar_cuota(usuario_id: int, request_id: str) -> ResultadoGuard:
+    """Reserva y verifica la cuota en una sola transacción implícita."""
     por_minuto = int(os.getenv("RATE_LIMIT_PER_MIN", "10"))
     presupuesto = float(os.getenv("DAILY_BUDGET_USD_PER_USER", "0.50"))
-    with conectar() as c:
-        c.execute("select pg_advisory_xact_lock(%s::bigint)", (usuario_id,))
-        c.execute("savepoint reserva_cuota")
-        c.execute("""insert into uso_llm (request_id, usuario_id, nodo, modelo, tokens_in, tokens_out, costo_usd,
-                     duracion_ms) values (%s, %s, 'reserva', 'ninguno', 0, 0, 0, 0)""", (request_id, usuario_id))
-        r = c.execute("""select
-              count(distinct request_id) filter (where creado_en > now() - interval '1 minute') as ultimo_minuto,
-              coalesce(sum(costo_usd) filter (where creado_en > date_trunc('day', now())), 0) as costo_hoy
-            from uso_llm where usuario_id = %s""", (usuario_id,)).fetchone()
-        if r["ultimo_minuto"] > por_minuto:  # incluye la reserva propia
-            resultado = ResultadoGuard(False, "rate_limit",
-                                      "Alcanzaste el límite de consultas por minuto. Esperá un momento.")
-        elif float(r["costo_hoy"]) >= presupuesto:
-            resultado = ResultadoGuard(False, "presupuesto",
-                                      "Se alcanzó el presupuesto diario de consultas con IA para tu usuario.")
-        else:
-            return ResultadoGuard(True)
-        # El lock se adquirió antes del savepoint y se conserva hasta cerrar la transacción.
-        c.execute("rollback to savepoint reserva_cuota")
-        return resultado
+    with conectar(autocommit=True) as c:
+        r = c.execute(
+            "select permitido, motivo from atciu.validar_cuota(%s, %s, %s, %s)",
+            (usuario_id, request_id, por_minuto, presupuesto),
+        ).fetchone()
+    return ResultadoGuard(r["permitido"], r["motivo"], _MENSAJES_CUOTA.get(r["motivo"], ""))

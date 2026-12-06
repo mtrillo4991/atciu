@@ -45,6 +45,13 @@ class SalidaInvalida(ValueError):
 
 def estructurado(nodo: str, sistema: str, usuario: str, esquema: type[BaseModel], request_id: str,
                  esfuerzo: str = "low") -> tuple[BaseModel, Uso]:
+    prefijo = f"LLM_{nodo.upper()}"
+    # Medido el 6/12/2026: "none" en clasificar y evaluar baja ~1,2 s sin cambiar respuestas ni el "sin evidencia".
+    esfuerzo_default = "none" if nodo in ("clasificar", "evaluar_evidencia") else esfuerzo
+    esfuerzo = os.getenv(f"{prefijo}_REASONING_EFFORT") or esfuerzo_default
+    verbosidad_default = "low" if nodo in ("clasificar", "evaluar_evidencia") else ""
+    verbosidad = os.getenv(f"{prefijo}_VERBOSITY") or verbosidad_default
+    opciones_texto = {"text": {"verbosity": verbosidad}} if verbosidad else {}
     t0 = time.perf_counter()
     r = cliente().responses.parse(
         model=modelo(),
@@ -52,6 +59,7 @@ def estructurado(nodo: str, sistema: str, usuario: str, esquema: type[BaseModel]
         text_format=esquema,
         reasoning={"effort": esfuerzo},
         max_output_tokens=int(os.getenv("MAX_OUTPUT_TOKENS", "4000")),
+        **opciones_texto,
     )
     ms = int((time.perf_counter() - t0) * 1000)
     uso = None

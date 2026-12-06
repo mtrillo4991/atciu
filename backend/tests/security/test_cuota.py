@@ -6,36 +6,25 @@ import pytest
 from app.security import guard
 
 
-@pytest.mark.parametrize("total,costo,motivo", [
-    (10, "0.499999", ""),
-    (11, "0", "rate_limit"),
-    (1, "0.50", "presupuesto"),
-    (1, "0.51", "presupuesto"),
+@pytest.mark.parametrize("permitido,motivo,mensaje", [
+    (True, "", ""),
+    (False, "rate_limit", "Alcanzaste el límite de consultas por minuto. Esperá un momento."),
+    (False, "presupuesto", "Se alcanzó el presupuesto diario de consultas con IA para tu usuario."),
 ])
-def test_cuota_reserva_antes_de_contar(monkeypatch, total, costo, motivo):
+def test_cuota_mapea_resultado_en_una_sentencia(monkeypatch, permitido, motivo, mensaje):
     db = Mock()
-    db.execute.return_value.fetchone.return_value = {"ultimo_minuto": total, "costo_hoy": costo}
+    db.execute.return_value.fetchone.return_value = {"permitido": permitido, "motivo": motivo}
 
     @contextmanager
-    def conectar():
+    def conectar(*, autocommit):
+        assert autocommit
         yield db
-        assert db.execute.call_count == (5 if motivo else 4)
 
     monkeypatch.setattr(guard, "conectar", conectar)
-    monkeypatch.setenv("RATE_LIMIT_PER_MIN", "10")
-    monkeypatch.setenv("DAILY_BUDGET_USD_PER_USER", "0.50")
+    monkeypatch.setenv("RATE_LIMIT_PER_MIN", "8")
+    monkeypatch.setenv("DAILY_BUDGET_USD_PER_USER", "0.75")
 
-    resultado = guard.validar_cuota(7, "CON-prueba")
-    assert resultado.permitido == (not motivo)
-    assert resultado.motivo == motivo
-    bloqueo, savepoint, reserva, conteo, *reversiones = (llamada.args for llamada in db.execute.call_args_list)
-    assert "pg_advisory_xact_lock" in bloqueo[0] and bloqueo[1] == (7,)
-    assert savepoint == ("savepoint reserva_cuota",)
-    assert "insert into uso_llm" in reserva[0] and "'reserva'" in reserva[0]
-    assert reserva[1] == ("CON-prueba", 7)
-    assert "count(distinct request_id)" in conteo[0] and "sum(costo_usd)" in conteo[0]
-    assert conteo[1] == (7,)
-    if motivo:
-        assert reversiones == [("rollback to savepoint reserva_cuota",)]
-    else:
-        assert not reversiones
+    assert guard.validar_cuota(7, "CON-prueba") == guard.ResultadoGuard(permitido, motivo, mensaje)
+    db.execute.assert_called_once_with(
+        "select permitido, motivo from atciu.validar_cuota(%s, %s, %s, %s)", (7, "CON-prueba", 8, 0.75)
+    )
