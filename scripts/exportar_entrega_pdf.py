@@ -1,4 +1,4 @@
-"""Exporta docs/entrega/ENTREGA.md a PDF (A4) con Chrome headless.
+"""Exporta un documento Markdown del repo a PDF (A4) con Chrome headless (por defecto, docs/entrega/ENTREGA.md).
 
 - Los enlaces relativos del repo pasan a URLs absolutas de GitHub (en un PDF no hay repo al lado).
 - Las imágenes se incrustan desde el disco.
@@ -8,21 +8,26 @@
   el diagrama (y su título) va en una página A4 apaisada.
 
 Uso (requiere el paquete `markdown`, fuera de requirements.txt porque no lo usa la app):
-    python scripts/exportar_entrega_pdf.py [salida.pdf]
+    python scripts/exportar_entrega_pdf.py [salida.pdf] [--origen docs/ruta.md]
 """
+import argparse
 import html as html_lib
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 import markdown
 
 RAIZ = Path(__file__).resolve().parents[1]
-ORIGEN = RAIZ / "docs/entrega/ENTREGA.md"
 REPO = "https://github.com/mtrillo4991/atciu"
-SALIDA = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ.parent / "ATCIU_Entrega2_Martin_Trillo.pdf"
+_args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+_args.add_argument("salida", nargs="?", type=Path, default=RAIZ.parent / "ATCIU_Entrega2_Martin_Trillo.pdf")
+_args.add_argument("--origen", type=Path, default=RAIZ / "docs/entrega/ENTREGA.md",
+                   help="Markdown a exportar (relativo a la raíz del repo o absoluto)")
+_opciones = _args.parse_args()
+ORIGEN = (RAIZ / _opciones.origen).resolve()
+SALIDA = _opciones.salida
 
 CSS = """
 @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
