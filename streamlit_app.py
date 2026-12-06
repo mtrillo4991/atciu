@@ -352,7 +352,10 @@ def app() -> None:
             else:
                 render_respuesta(item, estados.get(item["meta"]["request_id"]))
 
-    consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS)
+    # submit_mode="disable": bloquea el campo mientras se procesa; un segundo envío reiniciaría el script
+    # y cortaría la consulta en curso sin aviso (Nielsen 5).
+    consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS,
+                             submit_mode="disable")
     consulta = consulta or st.session_state.pop("pendiente", None)
     if consulta:
         # Prevención de errores (Nielsen 5): validación local antes de gastar tokens.
