@@ -69,8 +69,15 @@ la obtención de embeddings, la evaluación se interrumpe.
 
 | Modo | hit@1 | hit@3 | hit@10 | MRR |
 | --- | --- | --- | --- | --- |
-| Híbrida | [MEDIR] | [MEDIR] | [MEDIR] | [MEDIR] |
-| Solo texto | [MEDIR] | [MEDIR] | [MEDIR] | [MEDIR] |
-| Solo vector | [MEDIR] | [MEDIR] | [MEDIR] | [MEDIR] |
+| **Híbrida (producción)** | 0,53 | 0,70 | **1,00 (30/30)** | 0,67 |
+| Solo texto | 0,37 | 0,63 | 0,83 (25/30) | 0,53 |
+| Solo vector | **0,70** | **0,87** | 0,97 (29/30) | **0,80** |
 
-Desglose por tipo y modo y puntajes de consultas sin respuesta · [MEDIR].
+Corrida del 6/12/2026 contra la base real (rol ingeniería, 30 consultas con respuesta y 5 sin respuesta, 0 etiquetas inválidas, USD 0,00003 en embeddings). Desglose completo en [resumen.md](resumen.md).
+
+**Lectura.**
+1. **En el corte que usa producción, la híbrida es la mejor.** El nodo `recuperar` entrega los 10 primeros fragmentos al evaluador y al redactor: la híbrida trae el fragmento correcto en las 30 consultas, el vector en 29 y el texto en 25. El texto completo falla en las 3 paráfrasis (0/3) y el vector no falla en ninguna; con código exacto los tres modos aciertan. Es la justificación medida de combinar ambos.
+2. **Para ordenar, la híbrida es peor que el vector solo** (hit@1 0,53 contra 0,70; MRR 0,67 contra 0,80). La consulta de texto completo es un OR de términos y la fusión RRF da el mismo peso a ambos rankings, así que fragmentos que solo comparten palabras suben a los primeros puestos. Hoy no cambia la respuesta (el redactor ve los 10), pero importaría si se redujera k para bajar tokens. Mejoras posibles, no aplicadas: RRF ponderado a favor del vector o `websearch_to_tsquery` con AND.
+3. **El puntaje RRF no sirve como umbral de "sin evidencia".** Depende solo de las posiciones: las consultas sin respuesta obtienen puntajes (≈ 0,030–0,033) iguales a los de las que sí tienen respuesta. Por eso esa decisión la toma el evaluador A2 leyendo los fragmentos, no un umbral numérico.
+
+**Límites.** 30 consultas es una muestra chica; las consultas y las palabras clave en inglés las redactó Codex (no salen del clasificador A1 real) y las frases esperadas se tomaron del texto indexado, lo que puede favorecer al texto completo en las consultas no parafraseadas.

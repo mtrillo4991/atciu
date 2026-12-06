@@ -92,9 +92,9 @@ def test_busqueda_preserva_filtros_y_orden_rrf(monkeypatch, modo, ramas, ids):
         dict(id=i, fuente_id="S01", titulo="", url=None, seccion=None, contenido=str(i),
              nivel_acceso="publico", origen="", es_secundaria=False, variantes=[]) for i in reversed(ids)
     ]
-    embeber = Mock(return_value=([[1.0]], 7))
+    embeber = Mock(return_value=([1.0], 7))
     monkeypatch.setattr(busqueda, "conectar", lambda: nullcontext(conn))
-    monkeypatch.setattr(busqueda, "embeber", embeber)
+    monkeypatch.setattr(busqueda, "embeber_consulta", embeber)
     kwargs = {} if modo == "hibrida" else {"modo": modo}
     evidencias, tokens = busqueda.buscar("B2 docking", "ingenieria", variantes=["B2"], **kwargs)
     assert [ev.chunk_id for ev in evidencias] == ids
@@ -118,7 +118,7 @@ def test_hibrida_degrada_a_texto_si_falla_embedding(monkeypatch):
     conn = Mock()
     conn.execute.return_value.fetchone.return_value = {"textual": []}
     monkeypatch.setattr(busqueda, "conectar", lambda: nullcontext(conn))
-    monkeypatch.setattr(busqueda, "embeber", Mock(side_effect=RuntimeError))
+    monkeypatch.setattr(busqueda, "embeber_consulta", Mock(side_effect=RuntimeError))
     assert busqueda.buscar("B2", "ingenieria") == ([], 0)
     assert "as textual" in conn.execute.call_args.args[0]
     assert "as vectorial" not in conn.execute.call_args.args[0]
