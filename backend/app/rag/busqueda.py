@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 
 from app.db.conexion import conectar
-from app.rag.embeddings import a_pgvector, embeber
+from app.rag.embeddings import a_pgvector, embeber_consulta
 from app.security.rbac import niveles_permitidos
 
 K_CANDIDATOS = 30
@@ -73,8 +73,7 @@ def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int =
     tokens = 0
     if embedding is None and usar_embeddings:
         try:
-            vecs, tokens = embeber([texto])
-            embedding = vecs[0]
+            embedding, tokens = embeber_consulta(texto)
         except Exception:  # noqa: BLE001 — degradación documentada: seguir solo con texto completo
             embedding = None
     params = {"niveles": list(niveles_permitidos(rol)), "variantes": variantes or None, "lim": K_CANDIDATOS}
