@@ -1,123 +1,123 @@
-PRUEBA DE USABILIDAD CON USUARIO REAL — ATCIU
-(Entrega 2, Sección 4: heurísticas de Nielsen + prueba con usuario real)
-Duración total: 25-30 minutos. Moderador: Martín. Participante: compañero de trabajo.
+PRUEBA DE USABILIDAD — ATCIU
+Duración: 20-25 minutos · Moderador: Martín · Participante: alguien que no conoce los robots
+
+La idea: ver si una persona sin conocimientos técnicos puede usar la herramienta
+sin ayuda. Lo que se prueba es la herramienta, nunca a la persona.
+
 
 ======================================================================
-ANTES DE EMPEZAR (5 min, sin el participante)
+PARTE 1 · PARA MARTÍN, ANTES DE EMPEZAR
 ======================================================================
-[ ] Abrir https://atciu-cygnus.streamlit.app en una ventana de incógnito (sesión limpia).
-[ ] Tener a mano usuario `comercial_demo` y su contraseña (DEMO_PASS_COMERCIAL del .env).
-    Dársela en un papel o dictarla; NO mandarla por WhatsApp ni mail.
-[ ] Preparar grabación de pantalla (en Ubuntu: Ctrl+Shift+Alt+R inicia/detiene; queda en ~/Videos)
-    o, como mínimo, sacar capturas en los momentos marcados con [CAPTURA].
-[ ] Tener esta hoja y un cronómetro (el del celular alcanza).
-[ ] Atención: 5 contraseñas mal seguidas bloquean el usuario 15 minutos. Si pasa, esperar o
-    avisarme para desbloquearlo.
+[ ] Abrir https://atciu-cygnus.streamlit.app en una ventana de incógnito y despertarla
+    si está dormida (puede tardar 1-3 min).
+[ ] Tener la contraseña de `comercial_demo` anotada en un papel (no mandarla por chat).
+[ ] Grabar la pantalla (Impr Pant → modo video) o sacar capturas donde dice [CAPTURA].
+[ ] Cronómetro del celular y esta hoja impresa.
+[ ] Ojo: 5 contraseñas mal seguidas bloquean el usuario 15 minutos.
 
-======================================================================
-INTRODUCCIÓN AL PARTICIPANTE (leer en voz alta, 2 min)
-======================================================================
-"Vamos a probar un asistente interno que responde consultas técnicas sobre los robots Unitree
-usando la documentación oficial. No te estoy evaluando a vos, evalúo la herramienta: si algo
-no se entiende, es un problema del sistema. Te voy a pedir que pienses en voz alta: decí lo que
-buscás, lo que esperás que pase y lo que te sorprende. Yo no te voy a ayudar salvo que te trabes
-más de 2 minutos. Los datos marcados como 'ficticio' son de prueba."
+Durante la prueba:
+- No explicar la pantalla ni señalar botones. Si pregunta, devolver: "¿Vos qué harías?".
+- No decir "bien" ni "mal". Solo anotar lo que hace y lo que dice.
+- Ayudar solo si se traba más de 2 minutos (y anotarlo como "con ayuda").
 
-Reglas para el moderador: no explicar la interfaz, no señalar botones, no decir "está bien" o
-"está mal". Solo anotar. Si pregunta algo, responder "¿qué harías vos?".
 
 ======================================================================
-TAREAS (darlas de a una, leídas o impresas)
+PARTE 2 · PARA LEERLE AL PARTICIPANTE (2 min)
 ======================================================================
-T1. Ingresar al sistema con el usuario y contraseña que te doy.
-    Éxito: llega a la pantalla de consulta.
-    Observar: ¿entiende qué es la app al ver el login? ¿qué pasa si se equivoca de clave?
-    Heurísticas: 2 (mundo real), 9 (recuperarse de errores).
+"Te voy a mostrar un programa que armé para mi trabajo. Es como un chat: le escribís
+una pregunta sobre robots y te contesta usando los manuales de los fabricantes.
 
-T2. Un cliente te pregunta cuánta autonomía tiene el robot humanoide G1 y qué batería usa.
-    Averigualo con la herramienta y decime la respuesta y de dónde sale el dato.
-    Éxito: da el valor (≈2 h, batería 9000 mAh) y abre "Fuentes citadas".
-    Observar: ¿mira los pasos mientras carga? ¿encuentra/entiende las citas [1] [2]? ¿confía?
-    [CAPTURA] respuesta con fuentes abiertas.
-    Heurísticas: 1 (visibilidad del estado), 2, 6 (reconocer antes que recordar).
+No necesitás saber nada de robots. No te estoy tomando examen: si algo no se entiende,
+la culpa es del programa, y eso es justamente lo que quiero descubrir.
 
-T3. El mismo cliente quiere saber el precio del Go2 X. Preguntáselo al sistema.
-    Éxito: entiende que el sistema no da precios y a quién derivar.
-    Observar: ¿le resulta claro o frustrante? ¿qué esperaba?
-    [CAPTURA]
-    Heurísticas: 2, 9.
+Te pido una sola cosa: que pienses en voz alta. Decime qué buscás, qué esperás que
+pase y qué te sorprende. Yo voy a anotar y casi no voy a hablar, no es por mala onda.
 
-T4. Un integrador quiere alimentar una baliza Patlite LR6 desde la salida de 24 V del B2.
-    Usá el sistema para saber si se puede.
-    Éxito: lee la tabla de chequeos y entiende que queda PENDIENTE de revisión de ingeniería
-    (no es un "sí").
-    Observar: ¿entiende "Datos insuficientes" y la tabla? ¿cree que ya está aprobado?
-    ¿cuánto espera (tarda ~15-20 s) y qué hace mientras?
-    [CAPTURA] tabla de chequeos.
-    Heurísticas: 1, 5 (prevención de errores), 10 (ayuda y documentación).
+Algunas palabras que vas a ver:
+  - G1, Go2, B2 → nombres de robots (como modelos de auto).
+  - Fuentes / citas [1] [2] → de qué manual sale cada dato, como la bibliografía.
+  - Pendiente de revisión → el programa no decide solo: un ingeniero tiene que aprobarlo.
+  - Ficticio → dato inventado para la prueba."
 
-T5. Empezá una consulta nueva desde cero, sin lo anterior en pantalla, y preguntá algo de
-    desarrollo: cómo hacer caminar al B2 desde Python.
-    Éxito: usa "Nueva conversación" (o un ejemplo) y obtiene una respuesta con código/SDK.
-    Observar: ¿encuentra cómo reiniciar? ¿usa los botones de ejemplo?
-    Heurísticas: 3 (control y libertad), 6, 8 (diseño minimalista).
-
-T6. (libre, 3 min) Preguntá lo que quieras que te sirva en tu trabajo real.
-    Anotar textual la consulta y si la respuesta le sirvió.
 
 ======================================================================
-PLANILLA DE OBSERVACIÓN (completar durante la prueba)
+PARTE 3 · LAS TAREAS (dárselas de a una, en voz alta o en papel)
 ======================================================================
-Fecha: ____/12/2026   Hora inicio: ______   Rol del participante: ____________________
-Experiencia con robots Unitree (1-5): ___   Uso de chatbots de IA (nunca/a veces/diario): _______
+T1. Entrá al programa con este usuario y contraseña.
+    ✔ Éxito: llega a la pantalla para escribir preguntas.
+    👀 Observar: ¿entiende para qué es la app? ¿qué hace si se equivoca de clave?
 
-Tarea | Completó (Sí/Con ayuda/No) | Tiempo (min:seg) | Errores / dudas observadas | Cita textual del participante
-------|----------------------------|------------------|----------------------------|------------------------------
-T1    |                            |                  |                            |
-T2    |                            |                  |                            |
-T3    |                            |                  |                            |
-T4    |                            |                  |                            |
-T5    |                            |                  |                            |
-T6    |                            |                  |                            |
+T2. Imaginá que un cliente te pregunta cuánto le dura la batería al robot G1.
+    Averigualo y mostrame de qué manual sale el dato.
+    ✔ Éxito: dice ≈ 2 horas (batería de 9000 mAh) y abre "Fuentes citadas".
+    👀 Observar: ¿mira los pasos que aparecen mientras espera? ¿encuentra las fuentes?
+    ¿le cree a la respuesta?                                               [CAPTURA]
 
-Momentos de confusión (qué pantalla, qué esperaba, qué pasó):
--
--
--
+T3. Ahora el cliente quiere saber cuánto cuesta el robot Go2 X. Preguntáselo al programa.
+    ✔ Éxito: entiende que el programa no da precios y a quién tiene que consultar.
+    👀 Observar: ¿le parece claro o le molesta? ¿qué esperaba?              [CAPTURA]
 
-======================================================================
-CUESTIONARIO FINAL (3 min, que responda el participante)
-======================================================================
-Escala 1 (muy en desacuerdo) a 5 (muy de acuerdo):
-P1. Siempre supe qué estaba haciendo el sistema mientras esperaba.          1 2 3 4 5
-P2. El lenguaje de las respuestas es el que usamos en el trabajo.           1 2 3 4 5
-P3. Pude volver atrás o empezar de nuevo cuando quise.                      1 2 3 4 5
-P4. Confío en las respuestas porque puedo ver de qué documento salen.       1 2 3 4 5
-P5. Quedó claro que el sistema no aprueba conexiones de hardware solo.      1 2 3 4 5
-P6. Los mensajes de error/derivación me dijeron qué hacer.                  1 2 3 4 5
-P7. Usaría esta herramienta en mi trabajo.                                  1 2 3 4 5
+T4. Alguien quiere enchufarle una luz de alarma (una baliza "Patlite LR6") al robot B2,
+    en su salida de 24 V. Preguntale al programa si se puede.
+    ✔ Éxito: entiende que la respuesta NO es un "sí": queda pendiente de que la
+    revise un ingeniero.
+    👀 Observar: tarda unos 15-20 s, ¿qué hace mientras? ¿entiende la tabla y
+    "datos insuficientes"? ¿cree que ya está aprobado?                    [CAPTURA]
 
-Preguntas abiertas:
-- ¿Qué fue lo más útil?
-- ¿Qué te frustró o te confundió?
-- ¿Qué le agregarías o sacarías?
+T5. Empezá de cero, sin la charla anterior en pantalla, y hacé alguna de las preguntas
+    que el programa te sugiere.
+    ✔ Éxito: encuentra "Nueva conversación" y usa uno de los ejemplos.
+    👀 Observar: ¿encuentra cómo empezar de nuevo? ¿ve los ejemplos?
+
+T6. Libre (3 min): preguntale lo que te dé curiosidad sobre robots.
+    Anotar la pregunta textual y si la respuesta le sirvió.
+
 
 ======================================================================
-DESPUÉS DE LA PRUEBA (para Martín)
+PARTE 4 · PLANILLA (completa Martín durante la prueba)
 ======================================================================
-1. Guardar capturas en  atciu/docs/evidencia/capturas/ux_T2.png, ux_T3.png, ux_T4.png ...
-2. Pasar la planilla y el cuestionario completos a  atciu/docs/ux/resultados_prueba_usuario.txt
-   (o sacarle una foto a la hoja y guardarla en atciu/docs/ux/).
-   No anotar el nombre completo del compañero: alcanza con el rol (ej. "técnico de soporte").
-3. Avisarle a Claude: con eso se arma la tabla de 5+ heurísticas con evidencia real y las
-   mejoras derivadas de la prueba.
+Fecha: ____/12/2026   Participante (solo vínculo y edad aprox., sin nombre): ______________
+¿Usa ChatGPT u otros chats de IA? (nunca / a veces / seguido): __________
 
-Mapa tarea → heurística (para la tabla de la Sección 4):
- H1 Visibilidad del estado ........ T2, T4 (pasos en pantalla mientras procesa; tiempo y costo)
- H2 Coincidencia con mundo real ... T1, T2, T3 (vocabulario técnico, sin errores de Python)
- H3 Control y libertad ............ T5 (Nueva conversación, Cerrar sesión; no se puede cancelar en curso)
- H5 Prevención de errores ......... T4 (no autoriza conexiones; límite de 1000 caracteres)
- H6 Reconocer antes que recordar .. T2, T5 (botones de ejemplo, fuentes visibles)
- H8 Diseño minimalista ............ T5
- H9 Recuperarse de errores ........ T1, T3 (mensajes claros con id de consulta)
- H10 Ayuda y documentación ........ T4 (avisos, barra lateral)
+Tarea | ¿Lo logró? (Sí / Con ayuda / No) | Tiempo | Dónde dudó o se trabó | Frase textual
+------|----------------------------------|--------|-----------------------|--------------
+T1    |                                  |        |                       |
+T2    |                                  |        |                       |
+T3    |                                  |        |                       |
+T4    |                                  |        |                       |
+T5    |                                  |        |                       |
+T6    |                                  |        |                       |
+
+
+======================================================================
+PARTE 5 · PREGUNTAS FINALES (las responde el participante, 3 min)
+======================================================================
+De 1 (nada de acuerdo) a 5 (totalmente de acuerdo):
+P1. Mientras esperaba, sabía qué estaba haciendo el programa.         1 2 3 4 5
+P2. Entendí las respuestas sin saber de robots.                       1 2 3 4 5
+P3. Pude empezar de nuevo cuando quise.                               1 2 3 4 5
+P4. Confío en las respuestas porque muestran de dónde salen.          1 2 3 4 5
+P5. Me quedó claro cuándo el programa NO podía responder y por qué.   1 2 3 4 5
+
+Y para charlar:
+- ¿Qué fue lo más fácil?
+- ¿Qué te confundió?
+- Si pudieras cambiar una cosa, ¿cuál sería?
+
+
+======================================================================
+PARTE 6 · PARA MARTÍN, DESPUÉS
+======================================================================
+1. Guardar las capturas como atciu/docs/evidencia/capturas/ux_T2.png, ux_T3.png, ux_T4.png.
+2. Pasar la planilla y las respuestas a atciu/docs/ux/resultados_prueba_usuario.txt
+   (o sacarle una foto a la hoja).
+3. Avisarle a Claude para armar la tabla de heurísticas de la sección 4.
+
+Qué heurística de Nielsen mira cada tarea (para la tabla):
+  H1 Visibilidad del estado ........... T2, T4
+  H2 Coincidencia con el mundo real ... T1, T2, T3
+  H3 Control y libertad ............... T5
+  H5 Prevención de errores ............ T4
+  H6 Reconocer antes que recordar ..... T2, T5
+  H9 Recuperarse de errores ........... T1, T3
+  H10 Ayuda y documentación ........... T4
