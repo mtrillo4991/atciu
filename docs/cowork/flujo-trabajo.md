@@ -4,7 +4,7 @@ Ciclo seguido en cada tarea. Lo usa [PROCESO_COWORK.md](PROCESO_COWORK.md).
 
 ```mermaid
 flowchart LR
-    M["Martín<br/>define el alcance y decide"] -->|pedido| C["Claude Code<br/>analiza y planifica"]
+    M["Autor<br/>define el alcance y decide"] -->|pedido| C["Claude Code<br/>analiza y planifica"]
     C -->|plan| M
     M -->|aprueba o corrige| C
     C -->|tarea acotada + reglas| X["Codex<br/>implementa en su rama"]
