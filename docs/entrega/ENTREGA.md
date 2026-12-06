@@ -7,50 +7,48 @@
 | Campo de la ficha técnica | Especificación |
 |---|---|
 | Nombre del proyecto | ATCIU — Asistente técnico-comercial y de integración Unitree |
-| Integrante y rol | Martín Trillo, programador y responsable del alcance, las decisiones técnicas y de seguridad, y la validación de dominio. [Decisión de arquitectura](../adr/0002-graphrag.md) · [Registro de co-work](../cowork/seccion6_herramientas.md) |
-| Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico Unitree |
-| Organización destinataria | Área de Robótica de Cygnus Electronics. Caso académico con documentación pública y datos sintéticos. [README](../../README.md) |
+| Integrante y rol técnico | Martín Trillo — programador, responsable del alcance, de las decisiones de seguridad y despliegue, y de la validación de dominio (robots Unitree) |
+| Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico |
+| Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina). Caso académico con documentación pública y datos sintéticos |
 
 ### Tabla de acceso directo
 
 | Recurso | URL / enlace directo | Criterio de auditoría docente |
 |---|---|---|
-| Repositorio de código (GitHub) | [Repositorio ATCIU](https://github.com/mtrillo4991/atciu) · [Historial](https://github.com/mtrillo4991/atciu/commits) | Código e historial progresivo de co-work. El repositorio usa documentación pública y datos sintéticos. |
-| Aplicación en vivo (Producción) | [ATCIU en Streamlit Community Cloud](https://atciu-cygnus.streamlit.app) | Comprobar el acceso y ejecutar las consultas de ejemplo del [README](../../README.md). Las credenciales se entregan por canal privado. |
-| Video demo demostrativo (opcional) | — | Admitido solo ante restricciones insalvables de firewall o conectividad en la defensa. |
-| Consola / Logs / Swagger / Dashboards | [Traza HTTP de producción](../evidencia/logs/log_produccion_httpx.txt) · [Logs JSON](../evidencia/logs/log_produccion_2026-12-03.txt) | Consultar resultados, latencia y consumo. El monolito usa llamadas Python internas. [ADR de despliegue](../adr/0001-monolito-streamlit.md) |
+| Repositorio de código (GitHub) | https://github.com/mtrillo4991/atciu · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, historial progresivo de co-work y [registro cronológico](../cowork/REGISTRO.md). Solo documentación pública y datos sintéticos |
+| Aplicación en vivo (Producción) | https://atciu-cygnus.streamlit.app | Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **las contraseñas se entregan por canal privado**. Consultas sugeridas en la [guía para el corrector](../../README.md#para-el-corrector) |
+| Video demo (opcional) | — | No se adjunta: la app está en línea |
+| Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia por consulta y por nodo; trazas con HTTP 200, ms y tokens |
 
 ### Resumen ejecutivo (Abstract)
 
-<!-- Recuento: 155 palabras (separadas por espacios, sin encabezado ni referencias) -->
-ATCIU ayuda al Área de Robótica de Cygnus Electronics a contestar consultas técnico-comerciales con fuentes trazables y a preparar informes preliminares de integración de hardware. Streamlit presenta las consultas y los informes. LangGraph organiza la clasificación, la recuperación híbrida en PostgreSQL y la redacción con citas. El código verifica las citas, aplica permisos y calcula los chequeos eléctricos. Ingeniería decide las aprobaciones.
+<!-- Recuento: ver CHECKLIST.md (≤ 250 palabras) -->
+El Área de Robótica de Cygnus responde a diario consultas técnicas sobre robots Unitree y evalúa si un accesorio puede conectarse a un robot. La información está dispersa en fichas, PDF y repositorios en inglés, y un error de interpretación eléctrica puede dañar equipos. ATCIU responde en español citando solo documentación aprobada y prepara informes preliminares de integración que siempre aprueba un ingeniero.
 
-Martín definió el alcance y validó el dominio. Claude Code planificó, integró y probó el sistema con los servicios reales. Codex implementó módulos y revisó el código y la documentación. Las pruebas reales permitieron corregir una falsa incompatibilidad y detectar problemas de latencia.
+La arquitectura es un monolito Streamlit que ejecuta un grafo LangGraph de 12 nodos. GPT-5.4 mini clasifica, evalúa la evidencia, extrae parámetros y redacta con salida estructurada. La búsqueda híbrida (pgvector + texto completo, fusión RRF) corre en PostgreSQL con filtros de rol y vigencia en SQL. El código, no el modelo, decide compatibilidad, permisos y aprobaciones.
 
-Una consulta técnica de producción quedó registrada como completada en 7345 ms. El clasificador local con Ollama acertó la ruta en 37 de 40 consultas del benchmark. Estas mediciones permiten contrastar el rendimiento del despliegue con el costo y la latencia de llevar parte de la inferencia a hardware propio.
+El desarrollo se hizo en co-work: Martín definió alcance y validó el dominio; Claude Code planificó, probó contra servicios reales e integró; Codex, orquestado por Claude Code, implementó módulos y revisó el proyecto. Las pruebas reales detectaron errores que los tests simulados no veían.
 
-Fuentes del resumen · [Co-work](../cowork/seccion6_herramientas.md) · [Producción](../evidencia/README.md) · [Benchmark](../ia-local/benchmark/resumen.md)
+Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimizar; la búsqueda híbrida recupera el fragmento correcto en 30 de 30 consultas de evaluación; costo de USD 0,0065 por consulta. Un clasificador local (qwen2.5:3b en Ollama) acertó la ruta en 37 de 40 casos sin costo de API, a cambio de mayor latencia.
 
 ## 1. Arquitectura técnica definitiva y modelo UML
 
-- [Diagrama de componentes](../arquitectura/arquitectura.md#1-diagrama-de-componentes) y [capas de caché](../arquitectura/arquitectura.md#4-caché-estado-real). El frontend Streamlit llama directamente a los módulos Python del backend. OpenAI aporta inferencia y embeddings. Supabase PostgreSQL persiste las operaciones y sirve la búsqueda híbrida. El proceso reutiliza el grafo compilado, los clientes y el pool de conexiones. Las búsquedas y respuestas de cada turno se generan bajo demanda.
-- [UML de secuencia](../arquitectura/secuencia-consulta.md) y [contratos Pydantic](../arquitectura/grafo-consulta.md#3-contratos-pydantic-de-salida-del-llm). Las secuencias muestran autenticación y revalidación, procesamiento y persistencia de la consulta, manejo de excepciones y revisión humana. El grafo especifica las rutas, los contratos de salida y el reintento de redacción.
-- [Modelo de datos y restricciones](../arquitectura/modelo-datos.md). El LLM clasifica, extrae y redacta. El código determinístico gobierna compatibilidad y permisos. Ingeniería decide la aprobación o el rechazo del informe pendiente.
-
-[ACTUALIZAR tras integrar: proveedor local del clasificador A1, flujo de latencia y panel de uso en los diagramas y contratos que correspondan.]
+- **Componentes** ([diagrama](../arquitectura/arquitectura.md#1-diagrama-de-componentes)): frontend Streamlit que importa el paquete `backend/app`; motor de inferencia OpenAI (GPT-5.4 mini y `text-embedding-3-small`) y, opcionalmente, Ollama para el clasificador A1; PostgreSQL (Supabase) con pgvector para datos, búsqueda, cuotas, auditoría y revisiones. La [caché](../arquitectura/arquitectura.md#4-caché-estado-real) es en proceso: grafo compilado, clientes, pool de conexiones y embeddings de consultas (LRU de 256 entradas, 5 min).
+- **Grafo de consulta** ([diagrama y contratos Pydantic](../arquitectura/grafo-consulta.md)): guard de entrada → clasificar → (respuesta fija para precio y fuera de alcance) → recuperar → evaluar evidencia → redactar → verificar citas → finalizar; la rama de integración extrae parámetros, resuelve el robot y aplica el motor de reglas determinístico antes de redactar.
+- **UML de secuencia** ([secuencias](../arquitectura/secuencia-consulta.md)): autenticación y revalidación de sesión, consulta con reserva de cuota, manejo de excepciones (salida inválida, proveedor caído, sin evidencia) y revisión humana de ingeniería.
+- **Modelo de datos** ([ER y restricciones](../arquitectura/modelo-datos.md)): versiones de documento con aprobación obligatoria antes de publicarse, fragmentos con `vector(1536)` y `tsvector`, interfaces y componentes con su fuente, tareas, chequeos, aprobaciones idempotentes y consumo por llamada.
+- **Decisiones registradas**: [ADR 0001 — monolito Streamlit](../adr/0001-monolito-streamlit.md) y [ADR 0002 — GraphRAG pospuesto](../adr/0002-graphrag.md).
 
 ## 2. Stack tecnológico justificado
 
-| Componente | Tecnología seleccionada | Justificación técnica |
+| Componente | Tecnología seleccionada | Justificación técnica (frente a alternativas) |
 |---|---|---|
-| Frontend | Streamlit | Chat, fuentes y formularios para los perfiles comercial e ingeniería. Frente a Next.js, comparte el estado de sesión en Python y reduce el trabajo de integración, con menor control visual y cancelación limitada. [ADR](../adr/0001-monolito-streamlit.md) |
-| Backend | Monolito modular Python | Frente a FastAPI con cliente HTTP o worker, elimina un salto interno. El flujo corre por sesión y reutiliza conexiones a PostgreSQL. [COMPLETAR: prueba de carga concurrente y medición del renderizado.] [Tabla técnica](../arquitectura/stack.md) |
-| Base de datos | Supabase PostgreSQL, pgvector y tsvector | Mantiene transacciones ACID para cuotas y revisión, y permite búsqueda híbrida con filtros de acceso en SQL. Frente a un índice vectorial externo, concentra datos y búsqueda en una base. [ADR](../adr/0002-graphrag.md) |
-| Modelo de IA | GPT-5.4 mini y text-embedding-3-small | GPT-5.4 mini cuesta USD 0,75 de entrada y USD 4,50 de salida por millón de tokens según las tarifas de referencia del proyecto. Frente a GPT-5.4, reduce el costo. Las salidas estructuradas y con citas se observan en las trazas. La entrada máxima medida fue de aproximadamente 5900 tokens. [COMPLETAR: ventana nominal documentada y comparación de calidad para el flujo RAG completo.] [Tabla técnica](../arquitectura/stack.md) |
-| Orquestación | LangGraph | Frente al enrutamiento manual o ReAct, explicita rutas, estado por turno y reintento de redacción. Streamlit conserva el historial de la sesión y Postgres los informes de revisión. [Grafo](../arquitectura/grafo-consulta.md) |
-| Despliegue / Hosting | Streamlit Community Cloud, Supabase y GitHub Actions | Frente a un contenedor en PaaS o una VM propia, simplifica el despliegue desde GitHub. Los planes documentados suman USD 0 mensuales de hosting más el consumo de OpenAI. La app puede hibernar. CI ejecuta pruebas offline y escaneo de secretos. [Tabla técnica](../arquitectura/stack.md) · [CI](../../.github/workflows/ci.yml) |
-
-[ACTUALIZAR tras integrar: mediciones de latencia y comparación del clasificador A1 local con la configuración de producción.]
+| Frontend | Streamlit | Chat, fuentes y formularios de revisión en Python, con el estado de sesión compartido con el backend. Frente a Next.js, reduce la integración en un plazo de una semana a costa de menos control visual. El progreso se muestra nodo por nodo mientras corre el grafo. [ADR 0001](../adr/0001-monolito-streamlit.md) |
+| Backend | Monolito modular Python (`backend/app`) | Frente a FastAPI con cliente HTTP, elimina un salto de red interno. Pool de conexiones PostgreSQL (1–5, timeouts de 10 s y 15 s por sentencia). La cuota se verifica en una sola sentencia con lock por usuario: 4 pedidos simultáneos → 1 permitido. Latencia de la consulta técnica: 12,6 s → 9,9 s de promedio (máx. 11,3 s) tras las optimizaciones del 6/12. [Rendimiento](../rendimiento.md) |
+| Base de datos | Supabase PostgreSQL 17 + pgvector + tsvector | Transacciones ACID para cuotas, aprobaciones y auditoría, y búsqueda híbrida con filtros de rol, vigencia y variante en SQL, en una sola base. Con 429 fragmentos vigentes (≈ 12 MB) la búsqueda vectorial es exacta; el índice HNSW queda para cuando crezca el corpus. Evaluación: la híbrida recupera el fragmento correcto en 30/30 consultas (vector 29/30, texto 25/30). [Evaluación del RAG](../evaluacion-rag/README.md) · [ADR 0002](../adr/0002-graphrag.md) |
+| Modelo de IA | GPT-5.4 mini + text-embedding-3-small | Salida estructurada Pydantic en los 4 nodos con LLM. USD 0,75 / 4,50 por millón de tokens de entrada/salida (frente a USD 2,50 / 15,00 de GPT-5.4). La ventana de contexto no es limitante: la llamada más grande medida usó ≈ 5.900 tokens de entrada. Costo medido: USD 0,0065 por consulta. Esfuerzo de razonamiento `none` en clasificar y evaluar (−1,2 s sin cambios de calidad observados). [Stack](../arquitectura/stack.md) |
+| Orquestación | LangGraph | Frente a enrutamiento manual o un agente ReAct, explicita rutas, estado por turno y el reintento acotado de redacción; cada nodo queda medido. [Grafo](../arquitectura/grafo-consulta.md) |
+| Despliegue / Hosting | Streamlit Community Cloud + Supabase + GitHub Actions | Despliegue continuo desde `main`; CI con pytest offline y gitleaks; tarea programada que mantiene activa la base del plan gratuito. Costo de hosting USD 0 por mes más el consumo de OpenAI. [CI](../../.github/workflows/ci.yml) · [keep-alive](../../.github/workflows/mantener-db-activa.yml) |
 
 ## 3. Evidencia empírica de silicio
 
@@ -58,60 +56,67 @@ Fuentes del resumen · [Co-work](../cowork/seccion6_herramientas.md) · [Producc
 
 | Evidencia exigida | Captura de producción |
 |---|---|
-| Pantalla principal / Login | [Pantalla de acceso](../evidencia/capturas/00_login.png) |
-| Flujo de interacción central | [Consulta técnica sobre el G1 en el chat](../evidencia/capturas/01a_consulta_tecnica_g1.png) |
-| Salida procesada por la IA | [Respuesta técnica con fuentes abiertas](../evidencia/capturas/01b_consulta_tecnica_g1_fuentes_sin_precio.png) |
+| Pantalla principal / Login | ![Login](../evidencia/capturas/00_login.png) |
+| Flujo de interacción central | ![Consulta técnica](../evidencia/capturas/01a_consulta_tecnica_g1.png) |
+| Salida procesada por la IA | ![Respuesta con fuentes](../evidencia/capturas/01b_consulta_tecnica_g1_fuentes_sin_precio.png) |
 
-La evidencia incluye la [derivación de precios](../evidencia/capturas/02_consulta_precio_derivada.png), un [informe con revisión pendiente](../evidencia/capturas/03_integracion_patlite_b2.png), la [bandeja de ingeniería](../evidencia/capturas/04_revisiones_pendientes_antes.png) y la [revisión registrada](../evidencia/capturas/05_revision_registrada_despues.png).
+Otras capturas: [consulta de precio derivada](../evidencia/capturas/02_consulta_precio_derivada.png), [informe de integración pendiente de revisión](../evidencia/capturas/03_integracion_patlite_b2.png), [bandeja de ingeniería](../evidencia/capturas/04_revisiones_pendientes_antes.png), [revisión registrada](../evidencia/capturas/05_revision_registrada_despues.png) y el panel de observabilidad:
+
+![Panel de uso y costos](../evidencia/capturas/07a_panel_uso_costos.png)
 
 ### 3.2 Trazas de terminal y logs de producción
 
-La [traza HTTP](../evidencia/logs/log_produccion_httpx.txt) registra cuatro llamadas al proveedor con HTTP 200 y eventos JSON con tiempos y consumo. Por ejemplo, la clasificación registró 526 tokens de entrada, 108 de salida y 1540 ms. La consulta completa registró 7345 ms. Los [logs de producción por nodo y consulta](../evidencia/logs/log_produccion_2026-12-03.txt) y el [resumen de evidencia](../evidencia/README.md) permiten seguir la ejecución.
+- [Traza HTTP](../evidencia/logs/log_produccion_httpx.txt): llamadas al proveedor con `HTTP/1.1 200 OK`.
+- [Logs JSON de producción](../evidencia/logs/log_produccion_2026-12-03.txt): un evento por nodo con `duracion_ms`, `tokens_in`, `tokens_out` y `costo_usd`.
+- [Payload JSON de una consulta](../evidencia/logs/payload_consulta_CON-20261206-CB5124C0.json) (resultado persistido en `tareas` y su consumo en `uso_llm`): pasos y milisegundos por nodo, clasificación, respuesta citada, fuentes y tokens por llamada. Extracto:
 
-Los archivos publicados contienen la telemetría en JSON. [COMPLETAR: adjuntar muestra sanitizada del payload JSON recibido, correlacionada con la traza.]
+```json
+"pasos": [["guard_input", 1022], ["clasificar", 1796], ["recuperar", 1030],
+          ["evaluar_evidencia", 1669], ["redactar", 1832], ["verificar_citas", 0], ["finalizar", 464]],
+"respuesta": "La autonomía del Go2 Pro es de aproximadamente 1 a 2 horas. [c:654]",
+"duracion_total_ms": 7824
+```
 
-La muestra histórica de cuatro consultas técnicas dio p50 ≈ 10,6 s y p95 ≈ 12,7 s frente al objetivo p95 ≤ 12 s. [Resumen de latencia](../evidencia/README.md#latencia-consultas-técnicas-con-duración-registrada-312)
-
-[ACTUALIZAR tras integrar: mediciones de latencia, resultados de evaluación del RAG y evidencia del panel de uso.]
+- **Latencia medida** (6/12/2026, 5 consultas técnicas por condición, desde Argentina): promedio 12,6 s antes y 9,9 s después de las optimizaciones; máximo 11,3 s, por debajo del objetivo de la Entrega 1 (p95 ≤ 12 s). [Detalle por nodo](../rendimiento.md)
 
 ## 4. Evaluación UX/UI y heurísticas de Nielsen
 
-[COMPLETAR: resultados de la prueba con usuario y tabla de heurísticas]
+[COMPLETAR: resultados de la prueba con usuario real (perfil, tareas, tiempos, errores, citas textuales) y juicio de cada heurística]
 
-El [guion de la prueba](../ux/guion_prueba_usuario.txt) incluye tareas, criterios de éxito, planilla de observación y cuestionario de cierre. Las referencias de la tabla sirven para contrastar lo observado durante la sesión.
+Prueba con usuario según el [guion](../ux/guion_prueba_usuario.txt): tareas, criterios de éxito, planilla de observación y cuestionario de cierre.
 
 | Heurística de Nielsen | ¿Cumple? (Sí / Parcial / No) | Evidencia en el sistema |
 |---|---|---|
-| 1. Visibilidad del estado del sistema | [COMPLETAR: evaluación] | Contrastar el indicador de procesamiento y los pasos durante las consultas técnicas y de integración. [Interfaz](../../streamlit_app.py) |
-| 2. Coincidencia con el mundo real | [COMPLETAR: evaluación] | Contrastar si el vocabulario técnico y la derivación comercial resultan claros. [Consulta técnica](../evidencia/capturas/01a_consulta_tecnica_g1.png) · [Derivación](../evidencia/capturas/02_consulta_precio_derivada.png) |
-| 3. Control y libertad del usuario | [COMPLETAR: evaluación] | Comprobar si el usuario encuentra «Nueva conversación» y documentar el alcance de la cancelación en curso. [Interfaz](../../streamlit_app.py) |
-| 5. Prevención de errores | [COMPLETAR: evaluación] | Comprobar el límite de entrada antes del envío y si se entiende que el informe queda pendiente de revisión. [Interfaz](../../streamlit_app.py) · [Informe](../evidencia/capturas/03_integracion_patlite_b2.png) |
-| 9. Ayuda para reconocer errores | [COMPLETAR: evaluación] | Evaluar si los mensajes por fallos del proveedor o límites excedidos aclaran qué ocurrió y cómo continuar. [Interfaz](../../streamlit_app.py) · [Guard de entrada](../../backend/app/security/guard.py) |
+| 1. Visibilidad del estado del sistema | [COMPLETAR] | Progreso nodo por nodo durante la consulta; estado de los informes de integración |
+| 2. Coincidencia con el mundo real | [COMPLETAR] | Vocabulario técnico del dominio; derivación de precios a Comercial. Hallazgo propio: el panel de uso muestra nombres de columna técnicos, "None" y fechas en inglés |
+| 3. Control y libertad del usuario | [COMPLETAR] | "Nueva conversación", "Cerrar sesión"; no se puede cancelar una consulta en curso |
+| 5. Prevención de errores | [COMPLETAR] | Límite de 1000 caracteres; el informe de integración queda pendiente hasta que lo apruebe ingeniería |
+| 9. Ayuda para reconocer errores | [COMPLETAR] | Mensajes para inyección, límite por minuto, presupuesto y fallos del proveedor, con identificador de consulta y sin trazas |
 
 ## 5. Log de ciberseguridad OWASP
 
 | Riesgo identificado | Tipo / Estándar | Medida implementada en código |
 |---|---|---|
-| Inyección de prompt | OWASP LLM01 | Normalización y detección de patrones antes de llamar al LLM. [Guard](../../backend/app/security/guard.py) |
-| Exposición de secretos y API keys | Configuración de seguridad según la revisión del proyecto | Configuración por entorno y escaneo con gitleaks en CI. [Revisión](../seguridad/revision-pre-deploy.md#2-mitigaciones-ya-presentes-mapeo-owasp) · [CI](../../.github/workflows/ci.yml) |
-| Fuga de privacidad de datos | Privacidad / GDPR | Uso de datos sintéticos y documentación pública para el caso académico. El SQL restringe los fragmentos por rol antes de enviar contexto al proveedor. [README](../../README.md) · [Búsqueda](../../backend/app/rag/busqueda.py) · [COMPLETAR: evidencia de anonimización de entradas sensibles antes del envío.] |
-| Denegación de servicio por cuota | OWASP API4 / LLM10 | Reserva de cuota transaccional por usuario autenticado con umbrales por minuto y gasto diario. [Guard](../../backend/app/security/guard.py) |
-| Manejo inseguro de salidas generadas | OWASP LLM05 | Escape de Markdown, verificación de citas y filtro de afirmaciones de aptitud. [Salida segura](../../backend/app/security/markdown_seguro.py) · [Grafo](../../backend/app/graph/consulta.py) |
-| Autenticación rota | OWASP API2 | Bloqueo persistente por usuario, auditoría y respuesta genérica ante fallo de login. [Autenticación](../../backend/app/security/autenticacion.py) |
-| Autorización rota a nivel de función | OWASP API5 | Revalidación de rol y estado activo antes de listar o decidir sobre informes. [Aprobación](../../backend/app/graph/aprobacion.py) |
+| Inyección de prompt | OWASP LLM01 | Guard determinístico antes del LLM: normalización NFKC, quita de caracteres invisibles y homoglifos, patrones en español e inglés; delimitadores neutralizados en los prompts. [guard.py](../../backend/app/security/guard.py) |
+| Exposición de secretos y API keys | OWASP A05 (configuración insegura) | Secretos solo en variables de entorno / Streamlit Secrets; `.env` ignorado; gitleaks en pre-commit y en CI. [CI](../../.github/workflows/ci.yml) |
+| Consumo excesivo / denegación de servicio por costo | OWASP LLM10 / API4 | Reserva de cuota por usuario con lock en PostgreSQL: límite por minuto y presupuesto diario en USD; consumo registrado después de cada llamada, también si la salida es inválida. [guard.py](../../backend/app/security/guard.py) · [migración 007](../../backend/app/db/migrations/007_validar_cuota.sql) |
+| Manejo inseguro de la salida | OWASP LLM05 | Escape de Markdown, verificación determinística de citas contra la evidencia y bloqueo de afirmaciones de aptitud eléctrica. [markdown_seguro.py](../../backend/app/security/markdown_seguro.py) · [salida_compatibilidad.py](../../backend/app/security/salida_compatibilidad.py) |
+| Autenticación rota | OWASP API2 | Contraseñas con scrypt; bloqueo persistente tras 5 fallos en 15 min; respuesta genérica; hash señuelo contra enumeración de usuarios. [autenticacion.py](../../backend/app/security/autenticacion.py) |
+| Autorización rota a nivel de función / divulgación por rol | OWASP API5 / LLM02 | Rol y estado activo revalidados en la base en cada operación sensible (aprobaciones, panel de uso); fragmentos filtrados por nivel de acceso en SQL antes de llegar al LLM. [aprobacion.py](../../backend/app/graph/aprobacion.py) · [panel.py](../../backend/app/observability/panel.py) · [busqueda.py](../../backend/app/rag/busqueda.py) |
 
-La [revisión de seguridad y el mapa OWASP final](../seguridad/revision-pre-deploy.md#mapa-owasp-final) detallan el estado de las correcciones y los tests de cada control.
+Detalle, hallazgos y tests de cada control: [revisión de seguridad y mapa OWASP final](../seguridad/revision-pre-deploy.md#mapa-owasp-final).
 
 ## 6. Registro crítico de co-work en el desarrollo
 
+Esquema de trabajo: Claude Code fue el agente principal (planificó, probó contra servicios reales, integró y commiteó) y orquestó a Codex como agente secundario (implementación y revisiones de solo lectura, en ramas y copias de trabajo separadas). Martín decidió alcance, seguridad y despliegue, y aportó el conocimiento de los robots. [Tabla ampliada](../cowork/seccion6_herramientas.md) · [Registro cronológico con commits](../cowork/REGISTRO.md)
+
 | Herramienta IA | Para qué se utilizó | Evaluación crítica (aporte vs. fallos corregidos) |
 |---|---|---|
-| Claude Code | Plan, decisiones de arquitectura, ingesta, grafo, UI, integración y pruebas con servicios reales | Detectó la latencia de las conexiones a Postgres. Martín corrigió componentes del robot que Claude había presentado como reales. |
-| Subagentes de Claude Code | Inventario de fuentes, diagramas y auditoría | Detectaron una limitación del verificador de citas y riesgos en el registro de consumo. Se corrigió la interpretación de un umbral de protección eléctrica. |
-| Codex | Integración, reglas, revisión de ingeniería, seguridad, pool, benchmark y revisión documental | Separó los chequeos determinísticos de la redacción. Las pruebas reales detectaron una falsa incompatibilidad y un filtro de salida que bloqueaba una consulta legítima. |
-| Ollama | Ensayo del clasificador local | Permitió comparar rutas y latencia. Un prompt abreviado indujo una clasificación incorrecta y otra corrida se interrumpió por timeouts. |
-
-[Tabla completa de herramientas](../cowork/seccion6_herramientas.md) · [Registro cronológico y commits](../cowork/REGISTRO.md)
+| **Claude Code (Opus 5.5)**, agente principal y orquestador | <ul><li>Análisis de la consigna frente a la Entrega 1, plan y ADRs</li><li>Esquema SQL con pgvector</li><li>Ingesta y búsqueda híbrida</li><li>Grafo LangGraph y UI Streamlit</li><li>Pruebas de punta a punta con el LLM real</li><li>Medición de latencia</li><li>Evidencia de producción, commits y documentación</li><li>Delegación y control de Codex</li></ul> | **Aporte:** <ul><li>Extractores que mantienen cada especificación junto a su variante, para que el RAG no atribuya datos al modelo equivocado.</li><li>Verificador determinístico de citas.</li><li>Los errores de Codex se detectaron porque Claude probó con el LLM real, aunque los tests simulados pasaban.</li><li>Detectó que la latencia venía de las conexiones a Postgres (~2 s cada una) y no del LLM.</li></ul> **Fallos corregidos:** <ul><li>Presentó componentes inventados (LEDs en el B2) como reales; corrigió Martín.</li><li>Documentó que los logs mostraban HTTP 200 sin verificarlo: el SDK usa otro logger (`httpx2`).</li><li>Ejecutó un script de migraciones creyendo que mostraba la ayuda.</li><li>Dio cifras de capacidad de la nube sin respaldo; se corrigieron con datos medidos.</li><li>El seed falló por tipos inferidos en SQL.</li></ul> |
+| **Subagentes de Claude Code** (investigador-fuentes, arquitecto, auditor-seguridad) | <ul><li>Inventario de 11 fuentes públicas</li><li>Diagramas generados desde el código</li><li>Auditoría de seguridad previa al despliegue (18 hallazgos)</li></ul> | **Aporte:** <ul><li>El arquitecto encontró que el verificador aceptaba citas a fragmentos que el redactor nunca vio.</li><li>El auditor encontró que `showErrorDetails = false` exponía trazas en Streamlit 1.65 y que el consumo solo se registraba al final de la consulta.</li></ul> Claude verificó cada hallazgo en el código antes de corregirlo. **Fallos corregidos:** el investigador leyó "Surge current protection: 20 A" como una corriente de pico disponible, cuando es el umbral de protección; se corrigió en los datos. |
+| **Codex (OpenAI, plugin oficial)** como implementador, delegado por Claude Code | <ul><li>UC-01 completo: extractor A4, `compat_engine` determinístico, aprobación de ingeniería y UI de revisiones</li><li>Pool de conexiones</li><li>Mitigaciones OWASP del día 5 (bloqueo de login, revalidación de sesión, normalización anti-inyección, CI con gitleaks)</li><li>Script del benchmark de IA local</li></ul> | **Aporte:** <ul><li>Mucho código con tests en poco tiempo: 84 tests en UC-01 y 47 en OWASP.</li><li>Buena separación entre la evaluación determinística y la redacción.</li><li>El pool bajó la consulta técnica de 22 s a 11–13 s.</li></ul> **Fallos corregidos (los detectó Claude con pruebas reales):** <ul><li>Tomó la salida de 24 V del robot como una carga de 10 A, lo que dio un falso "incompatible".</li><li>No encontraba en el catálogo un modelo cuyo nombre no coincidiera exactamente.</li><li>El filtro de aptitud eléctrica bloqueaba una consulta legítima sobre el SDK y ROS 2.</li><li>La integración tardaba 49 s.</li><li>Su mitigación de salida segura quitaba todo el formato. Claude la reemplazó por un escape de Markdown.</li><li>No podía correr los tests de integración en su entorno; los corrió Claude.</li></ul> |
+| **Codex** como revisor y consejero (solo lectura) | Revisión integral del proyecto contra la consigna y la matriz de evaluación | **Aporte:** <ul><li>6 errores reales, entre ellos: un rate limit que se alargaba con los rechazos, corriente típica tratada como máxima, cargas omitidas y consumo no contado ante una salida inválida.</li><li>También detectó faltantes de la entrega: la tabla de stack, la captura de login y documentos desactualizados.</li></ul> **Consenso:** <ul><li>Claude verificó y aceptó los 6 errores.</li><li>En un punto Codex cuestionó una decisión que había pedido Claude (borrar citas inválidas sin reintento), y Claude le dio la razón.</li><li>No se aceptó nada sin verificarlo en el código.</li></ul> |
+| **Ollama** (qwen2.5:3b, llama3.2:3b, qwen3-vl:2b) | Benchmark para evaluar si el clasificador A1 puede pasar a un modelo local (sección 7) | **Aporte:** <ul><li>qwen2.5:3b acertó la ruta en 37 de 40 consultas y resistió las 3 inyecciones, por lo que es viable para A1.</li><li>Es unas 6 veces más lento que la nube en CPU.</li></ul> **Fallos observados:** <ul><li>llama3.2:3b obedeció instrucciones incrustadas en la consulta.</li><li>qwen3-vl:2b agotó el timeout en 11 de 14 consultas.</li><li>Con un prompt abreviado, qwen2.5 clasificó una pregunta técnica como `precio`.</li></ul> Esto muestra que un modelo chico depende mucho de la calidad del prompt. |
 
 ### Reflexión obligatoria de co-work
 
@@ -119,32 +124,35 @@ La [revisión de seguridad y el mapa OWASP final](../seguridad/revision-pre-depl
 
 ## 7. Parte 2: IA local en el proyecto (LLMs / SLMs)
 
-### 1. Sustitución de componentes
+Ensayo medido sobre el clasificador A1: mismo prompt y contrato Pydantic, 40 consultas etiquetadas, notebook i7-1185G7 con 15 GB de RAM y sin GPU, modelos Q4_K_M en Ollama. [Análisis completo](../ia-local/analisis.md) · [benchmark](../ia-local/benchmark/resumen.md)
 
-A1 puede ejecutar la clasificación de intención, variantes y términos de búsqueda en Ollama con el contrato Pydantic actual. En el ensayo qwen2.5:3b acertó 37 de 40 rutas y devolvió 40 salidas JSON válidas. Esto elimina el cargo de API de esa etapa. Sustituir los embeddings requeriría generar un índice nuevo con el mismo modelo para documentos y consultas, y medir la recuperación con ese índice. [Análisis y propuesta híbrida](../ia-local/analisis.md)
+| Modelo | Ruta correcta | Inyecciones resistidas | p50 | Costo por 1000 clasificaciones |
+|---|---|---|---|---|
+| gpt-5.4-mini (nube) | 40/40 | 3/3 | 1,2 s | USD 0,84 |
+| qwen2.5:3b (local) | 37/40 | 3/3 | 7,4 s | USD 0 |
+| llama3.2:3b (local) | 33/40 | 1/3 | 7,9 s | USD 0 |
+| qwen3-vl:2b (local) | timeout en 11 de 14 | — | > 180 s | USD 0 |
 
-### 2. Aporte al negocio
+**1. Sustitución de componentes.** El clasificador A1 es sustituible y quedó implementado como opción (`CLASIFICADOR_PROVEEDOR=ollama`): si Ollama falla o tarda, la consulta pasa sola a la nube, y una barrera en código fuerza la ruta de precio ante señales explícitas, que era el error típico del modelo chico. Probado de punta a punta: A1 local tarda 3,7 s con el modelo cargado y 13,1 s en frío. Los embeddings podrían migrar a un modelo local regenerando el índice completo; la extracción eléctrica (A4) y la redacción con citas siguen en la nube hasta validar alternativas.
 
-Clasificar en equipos propios permite iniciar el enrutamiento durante una caída de Internet y mantener la entrada en la empresa para esa etapa. Para operar completamente offline con datos internos también se necesitan catálogo, búsqueda y redacción locales. El ahorro directo para A1 es USD 0,84 por cada 1000 clasificaciones frente al modelo en nube según el ensayo. El costo local incluye hardware, electricidad y mantenimiento. [Análisis de negocio](../ia-local/analisis.md#2-qué-aporta-al-negocio)
+**2. Aporte al negocio.** A1 es solo ≈ 15–18 % del costo de una consulta, así que el ahorro directo es chico. El valor está en la continuidad (enrutamiento y respuestas fijas sin Internet), la soberanía de datos (si se cargaran fichas internas de clientes o márgenes, la clasificación no las sacaría de la empresa) y un costo predecible sobre hardware existente.
 
-### 3. Transformación profesional
+**3. Transformación profesional.** Dimensionar antes de elegir: memoria ≈ parámetros × bits de cuantización + caché KV que crece con el contexto. Con Q4_K_M, 3 mil millones de parámetros ocupan ≈ 2,0–2,4 GiB en lugar de ≈ 6 GiB en FP16. La latencia se separa en carga en frío (9,8–27,9 s), lectura del prompt y generación (≈ 10 tokens/s en CPU). A1 usa ≈ 420 tokens de entrada; el redactor, hasta ≈ 5.900, que en CPU llevaría varios segundos solo de lectura.
 
-Operar la inferencia exige medir la memoria y separar los tiempos de carga, lectura y generación. En la prueba sobre CPU con 15 GB de RAM, qwen2.5:3b cuantizado ocupó aproximadamente 2,0 GiB una vez cargado. En una GPU, la VRAM disponible debe cubrir pesos cuantizados y estado de inferencia. Ampliar la ventana efectiva eleva el uso de la caché de atención y el costo de procesar el prompt. [Análisis de hardware](../ia-local/analisis.md#3-qué-cambia-en-la-práctica-profesional)
+**4. Limitaciones concretas.** Latencia ≈ 6 veces mayor en CPU; arranque en frío; pérdida de matices con 3 B parámetros (stock frente a comparación comercial, instrucciones incrustadas que llama3.2 obedeció); fuerte sensibilidad al prompt (con un prompt abreviado qwen2.5 clasificó una pregunta técnica como precio, ver capturas); y un modelo con razonamiento extendido (qwen3-vl:2b) resultó inutilizable sin GPU. Streamlit Community Cloud no puede alojar el modelo: haría falta un servidor propio.
 
-### 4. Limitaciones concretas
+Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregable opcional):
 
-En CPU, la latencia p50 de A1 pasó de 1241 ms en nube a 7361 ms con qwen2.5:3b. La memoria y el arranque en frío condicionan la concurrencia, que el benchmark secuencial deja pendiente. El JSON del modelo local cumplió el contrato aun cuando confundió rutas de disponibilidad e integración. Esa degradación semántica obliga a medir la recuperación y a evaluar por separado la extracción de magnitudes y la redacción con citas. Compatibilidad, permisos y aprobaciones siguen bajo control determinístico y humano. [Benchmark](../ia-local/benchmark/resumen.md) · [Análisis de límites](../ia-local/analisis.md#4-qué-limitaciones-concretas-tiene)
+![Ollama con el prompt completo](../evidencia/capturas/06b_ollama_prompt_completo.png)
 
-[Captura de Ollama con una consulta sobre el B2](../evidencia/capturas/06b_ollama_prompt_completo.png) · [Comparación con el prompt abreviado](../evidencia/capturas/06a_ollama_prompt_sin_descripciones.png) · [Contexto de la prueba](../ia-local/captura_ollama.md)
-
-[ACTUALIZAR tras integrar: ejecución de A1 local en el flujo de la app y resultados de evaluación del RAG.]
+[Comparación con el prompt abreviado](../evidencia/capturas/06a_ollama_prompt_sin_descripciones.png)
 
 ## 8. Matriz de evaluación final
 
-| Criterio Evaluado | Peso | Mínimo para Aprobar | Dónde se evidencia |
+| Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia |
 |---|---|---|---|
-| App Funcionando y Enlaces Verificables | 30% | Sitio activo en vivo y repositorio con commits progresivos reales. | [Accesos](#tabla-de-acceso-directo) · [Registro de co-work](../cowork/REGISTRO.md) |
-| Arquitectura y Stack Técnico Justificado | 20% | Diagramas completos y tabla justificando cada componente frente a alternativas. | [Arquitectura y UML](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Tabla del stack](#2-stack-tecnológico-justificado) |
-| Evaluación UX/UI (Nielsen + Usuarios) | 20% | 5 heurísticas contrastadas con evidencia y prueba con usuario real. | [Tabla y resultados pendientes](#4-evaluación-uxui-y-heurísticas-de-nielsen) · [Guion](../ux/guion_prueba_usuario.txt) |
-| Reflexión Crítica IA Local (SLMs) | 20% | 4 preguntas respondidas con criterio técnico sólido. | [Análisis de IA local](#7-parte-2-ia-local-en-el-proyecto-llms--slms) · [Benchmark](../ia-local/benchmark/resumen.md) |
-| Ciberseguridad y Riesgos OWASP | 10% | Log de mínimo 4 riesgos mitigados en código. | [Log OWASP](#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final) |
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) |
+| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) |
+| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) |
+| Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) |
+| Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) |

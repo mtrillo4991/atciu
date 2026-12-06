@@ -1,0 +1,85 @@
+{
+  "tarea": {
+    "id": "CON-20261206-CB5124C0688EDE7E394007BADF36B35B",
+    "tipo": "consulta",
+    "estado": "completed",
+    "creado_en": "2026-12-06 15:35:02.153752+00:00",
+    "resultado": {
+      "citas": [
+        654
+      ],
+      "pasos": [
+        [
+          "guard_input",
+          1022
+        ],
+        [
+          "clasificar",
+          1796
+        ],
+        [
+          "recuperar",
+          1030
+        ],
+        [
+          "evaluar_evidencia",
+          1669
+        ],
+        [
+          "redactar",
+          1832
+        ],
+        [
+          "verificar_citas",
+          0
+        ],
+        [
+          "finalizar",
+          464
+        ]
+      ],
+      "fuentes": [
+        "F01",
+        "F05"
+      ],
+      "respuesta": "La autonomía del Go2 Pro es de aproximadamente 1 a 2 horas. [c:654]",
+      "advertencias": [],
+      "clasificacion": {
+        "motivo": "Pregunta por una característica/capacidad del robot Go2 Pro.",
+        "intencion": "comercial_tecnica",
+        "variantes": [
+          "GO2-PRO"
+        ],
+        "consulta_busqueda": "Go2 Pro battery life runtime autonomy"
+      },
+      "motivo_bloqueo": null,
+      "duracion_total_ms": 7824
+    }
+  },
+  "uso_llm": [
+    {
+      "nodo": "clasificar",
+      "modelo": "gpt-5.4-mini",
+      "tokens_in": 524,
+      "tokens_out": 55,
+      "costo_usd": 0.000641,
+      "duracion_ms": 1159
+    },
+    {
+      "nodo": "evaluar_evidencia",
+      "modelo": "gpt-5.4-mini",
+      "tokens_in": 3147,
+      "tokens_out": 32,
+      "costo_usd": 0.002504,
+      "duracion_ms": 967
+    },
+    {
+      "nodo": "redactar",
+      "modelo": "gpt-5.4-mini",
+      "tokens_in": 1020,
+      "tokens_out": 105,
+      "costo_usd": 0.001238,
+      "duracion_ms": 1062
+    }
+  ]
+}
