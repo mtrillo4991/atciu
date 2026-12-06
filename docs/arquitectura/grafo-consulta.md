@@ -8,20 +8,20 @@ Fuente: `backend/app/graph/consulta.py` (`construir_grafo()`), `backend/app/grap
 flowchart TD
     S((START)) --> G["guard_input<br/><i>determinístico</i><br/>validar_sesion → validar_texto → validar_cuota"]
     G -->|"ruta_guard:<br/>estado == 'failed'"| F
-    G -->|"ruta_guard:<br/>si no"| C["clasificar 🤖 A1<br/>Clasificacion · effort=low"]
+    G -->|"ruta_guard:<br/>si no"| C["clasificar 🤖 A1<br/>Clasificacion · OpenAI: effort=none"]
     C -->|"ruta_intencion:<br/>intencion ∈ {precio, fuera_de_alcance}"| RF["respuesta_fija<br/><i>determinístico</i><br/>RESPUESTA_PRECIO / RESPUESTA_FUERA"]
     C -->|"ruta_intencion:<br/>si no"| R["recuperar<br/><i>determinístico + embeddings</i><br/>buscar(k=10) híbrida + RBAC"]
     RF --> F
-    R -->|consulta general| E["evaluar_evidencia 🤖 A2<br/>EvaluacionEvidencia · effort=low<br/>(sin evidencias ⇒ no llama al LLM)"]
+    R -->|consulta general| E["evaluar_evidencia 🤖 A2<br/>EvaluacionEvidencia · effort=none<br/>(sin evidencias ⇒ no llama al LLM)"]
     R -->|integración| A4["extraer_parametros 🤖 A4"]
     A4 --> DB["resolver_robot"]
     DB --> COMP["compat_engine"]
     COMP --> RD
     E -->|"ruta_evidencia:<br/>ids_relevantes vacío"| SE["sin_evidencia<br/><i>determinístico</i><br/>estado = data_insufficient"]
-    E -->|"ruta_evidencia:<br/>ids_relevantes no vacío"| RD["redactar 🤖 A5<br/>Redaccion · effort=medium<br/>intentos_redaccion += 1"]
+    E -->|"ruta_evidencia:<br/>ids_relevantes no vacío"| RD["redactar 🤖 A5<br/>Redaccion · effort=low<br/>intentos_redaccion += 1"]
     SE --> F
     RD --> V["verificar_citas<br/><i>determinístico</i><br/>regex [c:ID] ⊆ evidencias y ≥ 1 cita"]
-    V -->|"ruta_citas:<br/>error_citas e intentos &lt; 2<br/>(reintento con el error en el prompt)"| RD
+    V -->|"ruta_citas:<br/>error_citas y queda un intento<br/>(reintento con el error en el prompt)"| RD
     V -->|"ruta_citas:<br/>citas válidas ⇒ completed<br/>consulta general agotada ⇒ needs_evidence<br/>integración ⇒ pending_review"| F["finalizar<br/><i>determinístico</i><br/>insert tareas · chequeos de integración · auditoría<br/>log consulta_finalizada"]
     F --> X((END))
 
@@ -31,7 +31,9 @@ flowchart TD
     class G,RF,R,SE,V,F,DB,COMP det;
 ```
 
-🤖 / amarillo = nodo con LLM (`gpt-5.4-mini`, Responses API con salida estructurada). Azul = código determinístico. `recuperar` llama a la API de embeddings, no al LLM generativo.
+🤖 / amarillo = nodo con LLM. OpenAI Responses usa `gpt-5.4-mini` por defecto y devuelve salida estructurada. Los esfuerzos indicados son los valores por defecto de OpenAI. Azul = código determinístico. `recuperar` usa embeddings con caché en proceso.
+
+**Proveedor de A1.** Con `CLASIFICADOR_PROVEEDOR=ollama`, `_clasificar_local` intenta `llm_local.py` con el esquema `Clasificacion`. Un timeout, error HTTP, configuración o respuesta inválida activa el respaldo de OpenAI. En ese modo, `_hay_senal_precio` examina el texto original normalizado y, ante señales explícitas como «cuánto cuesta» o «stock», fuerza la intención `precio` si la clasificación devolvió otra. Se aplica también al resultado de OpenAI usado como respaldo. `ruta_intencion` envía `precio` a la respuesta fija existente.
 
 ### Rutas condicionales exactas
 
@@ -47,7 +49,7 @@ Aristas fijas: `START → guard_input`, `respuesta_fija → finalizar`, `extraer
 
 ### Reintento de redacción
 
-`MAX_INTENTOS_REDACCION = 2`. Si `verificar_citas` encuentra una respuesta sin citas o con IDs inexistentes, deja `error_citas` y vuelve a `redactar`, que agrega al prompt: *"Tu respuesta anterior fue rechazada por el verificador: … Corregí las citas usando únicamente IDs de los fragmentos provistos."* El filtro H07 aplica el mismo reintento a afirmaciones de aptitud en la respuesta y sus advertencias. Si se agotan los intentos se muestra un mensaje fijo y las fuentes disponibles. Una consulta general queda en `needs_evidence` y un informe de integración en `pending_review`. Como máximo hay 4 llamadas al LLM por consulta (A1 + A2 o A4 + 2 × A5).
+`MAX_INTENTOS_REDACCION = 2`. Si `verificar_citas` encuentra una respuesta sin citas o con IDs inexistentes, deja `error_citas` y vuelve a `redactar`, que agrega al prompt: *"Tu respuesta anterior fue rechazada por el verificador: … Corregí las citas usando únicamente IDs de los fragmentos provistos."* El filtro H07 aplica el mismo reintento a afirmaciones de aptitud en la respuesta y sus advertencias. Si se agotan los intentos se muestra un mensaje fijo y las fuentes disponibles. Una consulta general queda en `needs_evidence` y un informe de integración en `pending_review`. El grafo puede ejecutar A1, A2 o A4 y hasta dos redacciones A5. Con Ollama configurado, A1 puede invocar a ambos proveedores si necesita respaldo.
 
 ### Estados finales posibles
 
@@ -87,7 +89,7 @@ Una excepción no controlada (OpenAI o Postgres caídos) **no** pasa por `finali
 
 ## 3. Contratos Pydantic de salida del LLM
 
-Se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JSON Schema estricto y devuelve `output_parsed`. Si es `None`, `llm.estructurado` lanza `SalidaInvalida`. Si el proveedor informó el uso, el grafo lo persiste antes de propagar el error.
+En OpenAI se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JSON Schema estricto y devuelve `output_parsed`. Si es `None`, `llm.estructurado` lanza `SalidaInvalida`. Si el proveedor informó el uso, el grafo lo persiste antes de propagar el error.
 
 | Contrato | Nodo | Campos | Validación adicional en código |
 |---|---|---|---|
@@ -99,7 +101,7 @@ Se pasan como `text_format` a `client.responses.parse(...)`; el SDK genera el JS
 Comportamientos del grafo
 - `ruta_evidencia` usa solo `ids_relevantes`; el campo `suficiente` se guarda pero no cambia la ruta. Con evidencia parcial se redacta igual y el redactor debe declarar lo faltante.
 - En consultas generales se valida contra los fragmentos entregados a A5. En integración A4 recibe hasta 6 fragmentos y A5 usa todos los recuperados. Se verifican citas en la respuesta y en las advertencias. Una integración sin evidencias puede quedar pendiente sin citas.
-- La cuota se reserva antes de contar bajo `pg_advisory_xact_lock(usuario_id)`. El rechazo revierte la reserva mediante un savepoint. El consumo de llamadas se registra a medida que ocurre.
+- La cuota se reserva antes de contar bajo `pg_advisory_xact_lock(usuario_id)`. La función SQL `atciu.validar_cuota` revierte la reserva mediante una subtransacción cuando rechaza la solicitud. El consumo de llamadas se registra a medida que ocurre.
 - Si faltan cargas solicitadas, los chequeos de corriente quedan en `data_insufficient`. Con solo corriente típica se puede detectar un exceso, pero para confirmar compatibilidad hace falta la máxima.
 - La aprobación se registra desde la UI con `graph/aprobacion.py` sobre el informe persistido. El grafo no conserva memoria conversacional ni reutiliza respuestas.
 

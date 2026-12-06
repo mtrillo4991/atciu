@@ -210,15 +210,21 @@ Fuera del esquema `atciu`: `atciu_meta.aplicados(archivo PK, sha256, aplicado_en
 | `usuarios` | `scripts/crear_usuarios.py` | `security/autenticacion.py` (login y revalidación de sesión), `ingesta_cargar.py` |
 | `documentos`, `robot_*`, `interfaces`, `grupos_alimentacion`, `componentes` | seeds SQL | `ingesta_cargar.py`, `busqueda.py` (documentos) |
 | `documento_versiones`, `documento_chunks` | `ingesta_cargar.py` | `busqueda.py` |
-| `tareas` | `finalizar` persiste la consulta o el informe pendiente; `aprobacion.decidir` actualiza su estado | `aprobacion.pendientes`, `decidir`, `estados_propios` |
+| `tareas` | `finalizar` persiste la consulta o el informe pendiente; `aprobacion.decidir` actualiza su estado | `aprobacion.pendientes`, `decidir`, `estados_propios`, `observability/panel.py` |
 | `chequeos_compatibilidad` | `finalizar` registra reglas, parámetros con fuente, resultado y faltantes | `aprobacion.pendientes` |
 | `aprobaciones` | `aprobacion.decidir` guarda una decisión de ingeniería por versión de informe | `aprobacion.decidir` verifica idempotencia |
-| `uso_llm` | `guard.validar_cuota` reserva cupo; `registrar_uso` e `ingesta_cargar.py` registran consumo | `guard.validar_cuota` cuenta solicitudes y suma el gasto diario |
+| `uso_llm` | `atciu.validar_cuota` reserva cupo. `registrar_uso` e `ingesta_cargar.py` registran consumo | `atciu.validar_cuota` cuenta solicitudes y suma el gasto diario. `observability/panel.py` agrega costos y métricas de consumo |
 | `eventos_auditoria` | Autenticación, `finalizar`, `aprobacion.decidir`, ingesta y seeds | `autenticar` cuenta fallos de login de los últimos 15 minutos |
 
 Los IDs nuevos son `CON-AAAAMMDD-<32 hex>` e `INT-AAAAMMDD-<32 hex>`, con sufijos aleatorios de 128 bits. Para un informe de integración, `tareas.resultado.request_id` enlaza el ID `INT` con el ID `CON` usado en consumo y logs. `decidir` bloquea la tarea, comprueba versión y solicitante, y confirma la aprobación, el estado `approved` o `rejected` y el evento `revisar_integracion` en la misma transacción.
 
-La reserva de cuota usa un advisory lock transaccional por usuario antes del savepoint. Ante rechazo se revierte el savepoint. Los intentos de login se serializan por nombre de usuario y quedan en auditoría aunque se cierre el navegador.
+Los intentos de login se serializan por nombre de usuario y quedan en auditoría aunque se cierre el navegador.
+
+### Función de cuota
+
+La migración `007_validar_cuota.sql` define `atciu.validar_cuota(p_usuario_id, p_request_id, p_por_minuto, p_presupuesto)`, que devuelve `permitido` y `motivo`. `security/guard.py` ejecuta un solo `SELECT` en autocommit. La función toma un advisory lock transaccional por usuario, inserta en `uso_llm` una fila `reserva` con costo cero, cuenta los `request_id` distintos del último minuto y suma el gasto desde el inicio del día de la base.
+
+Si el conteo supera el límite devuelve `rate_limit`. Si alcanza el presupuesto diario devuelve `presupuesto`. En ambos casos revierte la reserva dentro de una subtransacción y mantiene el lock hasta el fin de la transacción implícita. Si admite la consulta, la reserva queda confirmada al terminar la sentencia.
 
 ## Diferencias con la Entrega 1
 
@@ -235,4 +241,4 @@ La reserva de cuota usa un advisory lock transaccional por usuario antes del sav
 | Consumo y costos | Tabla nueva `uso_llm` (no estaba entre las entidades mínimas) |
 
 ---
-Fuente: generado a partir del código en el commit ab52fd1
+Fuente: generado a partir del código en el commit 6d249a5
