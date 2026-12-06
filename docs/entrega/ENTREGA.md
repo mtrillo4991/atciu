@@ -211,7 +211,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 - **Producción:** https://atciu-cygnus.streamlit.app en Streamlit Community Cloud, desplegada automáticamente desde `main`. Acceso público verificado sin cuenta el 6/12/2026.
 - **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
-- **Calidad:** CI en GitHub Actions con 266 tests offline y gitleaks en cada push, más 18 tests de integración corridos contra la base real.
+- **Calidad:** CI en GitHub Actions con 300 tests offline y gitleaks en cada push, más 18 tests de integración corridos contra la base real.
 - **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas se entregan por el campus y se rotan después de la nota.
 
 ### Conclusiones

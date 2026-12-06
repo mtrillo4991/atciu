@@ -40,9 +40,9 @@ La regla de fondo: **la IA propone y produce; el código y las personas deciden.
 | 2/12 | Construcción | Corpus y búsqueda híbrida; grafo LangGraph; protección de entrada; interfaz; auditoría de seguridad (18 hallazgos); Codex implementa el caso de integración (UC-01) y se corrigen sus 4 errores; despliegue |
 | 3/12 | Producción | Primer uso real; mitigaciones OWASP; revisión integral de Codex contra la consigna (6 errores reales); benchmark de IA local |
 | 4/12 | Replanificación | Prórroga al 22/12 y plan de mejoras |
-| 6/12 | Mejoras en paralelo | 8 ramas de Codex: clasificador local con Ollama, latencia (12,6 s → 9,9 s), evaluación del RAG, panel de uso y costos, diagramas, concurrencia, embeddings locales; documento de entrega en PDF |
+| 6/12 | Mejoras en paralelo | 9 ramas de Codex: clasificador local con Ollama, latencia (12,6 s → 9,9 s), evaluación del RAG, panel de uso y costos, diagramas, concurrencia, embeddings locales, privacidad; documento de entrega en PDF |
 
-**En números (al 6/12/2026):** 108 commits progresivos, 99 de ellos con coautoría declarada de Claude · 8 ramas de Codex integradas · 45 entradas en el registro de co-work · 266 tests offline y 18 de integración · 21 ejecuciones de CI.
+**En números (al 6/12/2026):** 115 commits progresivos, todos los que no son merge con coautoría declarada de Claude (105) · 9 ramas de Codex integradas · 49 entradas en el registro de co-work · 300 tests offline y 18 de integración · más de 20 ejecuciones de CI.
 
 ## 4. Evidencia del proceso
 
