@@ -7,18 +7,18 @@
 | Campo de la ficha técnica | Especificación |
 |---|---|
 | Nombre del proyecto | ATCIU — Asistente técnico-comercial y de integración Unitree |
-| Integrante y rol técnico | Martín Trillo — programador, responsable del alcance, de las decisiones de seguridad y despliegue, y de la validación de dominio (robots Unitree) |
+| Participante y roles | **Martín Trillo** (trabajo individual): negocio y dominio, backend, datos, UX/UI, IA y despliegue, en co-work con Claude Code (agente principal) y Codex (secundario) |
 | Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico |
-| Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina). Caso académico con documentación pública y datos sintéticos |
+| Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina); caso académico con datos públicos y sintéticos |
 
 ### Tabla de acceso directo
 
 | Recurso | URL / enlace directo | Criterio de auditoría docente |
 |---|---|---|
-| Repositorio de código (GitHub) | https://github.com/mtrillo4991/atciu · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, historial progresivo de co-work y [registro cronológico](../cowork/REGISTRO.md). Solo documentación pública y datos sintéticos |
+| Repositorio de código (GitHub) | https://github.com/mtrillo4991/atciu · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
 | Aplicación en vivo (Producción) | https://atciu-cygnus.streamlit.app | Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **las contraseñas se entregan por canal privado**. Consultas sugeridas en la [guía para el corrector](../../README.md#para-el-corrector) |
 | Video demo (opcional) | — | No se adjunta: la app está en línea |
-| Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia por consulta y por nodo; trazas con HTTP 200, ms y tokens |
+| Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia; trazas con HTTP 200, ms y tokens |
 
 ### Resumen ejecutivo (Abstract)
 
@@ -32,6 +32,15 @@ El desarrollo se hizo en co-work: Martín definió alcance y validó el dominio;
 Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimizar; la búsqueda híbrida recupera el fragmento correcto en 30 de 30 consultas de evaluación; costo de USD 0,0065 por consulta. Un clasificador local (qwen2.5:3b en Ollama) acertó la ruta en 37 de 40 casos sin costo de API, a cambio de mayor latencia.
 
 ## 1. Arquitectura técnica definitiva y modelo UML
+
+### Lógica de la aplicación en cuatro preguntas
+
+| Pregunta | Respuesta en ATCIU |
+|---|---|
+| **¿Qué entra?** | Una consulta en texto libre (3 a 1000 caracteres) de un usuario autenticado con rol comercial, ingeniería o admin. Para integración, el texto nombra un componente y un robot. Los documentos entran aparte, por una ingesta que exige aprobación de ingeniería antes de publicarlos |
+| **¿Qué decide el código y qué razona la IA?** | **Código:** sesión y permisos, filtro por rol y vigencia en SQL, protección contra inyección y cuota, búsqueda híbrida, cálculos eléctricos (`compat_engine`), verificación de citas y aprobaciones. **IA (salida Pydantic):** clasifica la intención, evalúa si la evidencia alcanza, extrae parámetros eléctricos citados y redacta la respuesta en español |
+| **¿Qué pasa paso a paso?** | 1) La interfaz valida la longitud → 2) el guard revalida la sesión, bloquea inyecciones y reserva la cuota → 3) el LLM clasifica (precio y fuera de alcance reciben una respuesta fija) → 4) búsqueda híbrida con filtro de rol → 5) el LLM evalúa la evidencia → 6) en integración: extracción de parámetros, interfaces del robot y chequeos en código → 7) el LLM redacta con citas → 8) el código verifica cada cita → 9) se persisten la tarea, el consumo y la auditoría |
+| **¿Qué pasa si algo falla?** | OpenAI con timeout de 30 s y 1 reintento; si no responde, mensaje claro con identificador de consulta y sin trazas. Salida que no cumple el esquema: el consumo igual se registra. Cita inválida: 1 reintento de redacción y, si persiste, se muestran las fuentes en lugar de una respuesta sin respaldo. Sin evidencia: lo dice. Inyección: se bloquea antes del LLM. Ollama caído o lento: respaldo automático a la nube |
 
 - **Componentes** ([diagrama](../arquitectura/arquitectura.md#1-diagrama-de-componentes)): frontend Streamlit que importa el paquete `backend/app`; motor de inferencia OpenAI (GPT-5.4 mini y `text-embedding-3-small`) y, opcionalmente, Ollama para el clasificador A1; PostgreSQL (Supabase) con pgvector para datos, búsqueda, cuotas, auditoría y revisiones. La [caché](../arquitectura/arquitectura.md#4-caché-estado-real) es en proceso: grafo compilado, clientes, pool de conexiones y embeddings de consultas (LRU de 256 entradas, 5 min).
 - **Grafo de consulta** ([diagrama y contratos Pydantic](../arquitectura/grafo-consulta.md)): guard de entrada → clasificar → (respuesta fija para precio y fuera de alcance) → recuperar → evaluar evidencia → redactar → verificar citas → finalizar; la rama de integración extrae parámetros, resuelve el robot y aplica el motor de reglas determinístico antes de redactar.
@@ -50,15 +59,15 @@ Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimiz
 
 ### 1.3 UML de secuencia: autenticación y revalidación
 
-<!-- diagrama: ../arquitectura/secuencia-consulta.md 1 -->
+<!-- diagrama: ../arquitectura/secuencia-consulta.md 1 alto=135 -->
 
-### 1.4 UML de secuencia: consulta e informe de integración (contratos y excepciones)
+### 1.4 UML de secuencia: revisión humana de un informe
+
+<!-- diagrama: ../arquitectura/secuencia-consulta.md 3 alto=85 -->
+
+### 1.5 UML de secuencia: consulta e informe de integración (contratos y excepciones)
 
 <!-- diagrama: ../arquitectura/secuencia-consulta.md 2 -->
-
-### 1.5 UML de secuencia: revisión humana de un informe
-
-<!-- diagrama: ../arquitectura/secuencia-consulta.md 3 -->
 
 ### 1.6 Modelo de datos (entidad-relación)
 
@@ -128,6 +137,7 @@ Prueba con usuario según el [guion](../ux/guion_prueba_usuario.txt): tareas, cr
 | Manejo inseguro de la salida | OWASP LLM05 | Escape de Markdown, verificación determinística de citas contra la evidencia y bloqueo de afirmaciones de aptitud eléctrica. [markdown_seguro.py](../../backend/app/security/markdown_seguro.py) · [salida_compatibilidad.py](../../backend/app/security/salida_compatibilidad.py) |
 | Autenticación rota | OWASP API2 | Contraseñas con scrypt; bloqueo persistente tras 5 fallos en 15 min; respuesta genérica; hash señuelo contra enumeración de usuarios. [autenticacion.py](../../backend/app/security/autenticacion.py) |
 | Autorización rota a nivel de función / divulgación por rol | OWASP API5 / LLM02 | Rol y estado activo revalidados en la base en cada operación sensible (aprobaciones, panel de uso); fragmentos filtrados por nivel de acceso en SQL antes de llegar al LLM. [aprobacion.py](../../backend/app/graph/aprobacion.py) · [panel.py](../../backend/app/observability/panel.py) · [busqueda.py](../../backend/app/rag/busqueda.py) |
+| Divulgación de datos personales a terceros | OWASP LLM02 (privacidad) | Emails, teléfonos, DNI y CUIT se enmascaran en el guard antes del LLM y de la base, también en consultas bloqueadas; a OpenAI no se envían usuario, rol ni id, y las respuestas se piden con `store=false`. Patrones conservadores probados contra IPs, tensiones, versiones y listas de valores. [privacidad.py](../../backend/app/security/privacidad.py) · [tests](../../backend/tests/security/test_privacidad.py) |
 
 Detalle, hallazgos y tests de cada control: [revisión de seguridad y mapa OWASP final](../seguridad/revision-pre-deploy.md#mapa-owasp-final).
 
@@ -142,6 +152,21 @@ Esquema de trabajo: Claude Code fue el agente principal (planificó, probó cont
 | **Codex (OpenAI, plugin oficial)** como implementador, delegado por Claude Code | <ul><li>UC-01 completo: extractor A4, `compat_engine` determinístico, aprobación de ingeniería y UI de revisiones</li><li>Pool de conexiones</li><li>Mitigaciones OWASP del día 5 (bloqueo de login, revalidación de sesión, normalización anti-inyección, CI con gitleaks)</li><li>Script del benchmark de IA local</li></ul> | **Aporte:** <ul><li>Mucho código con tests en poco tiempo: 84 tests en UC-01 y 47 en OWASP.</li><li>Buena separación entre la evaluación determinística y la redacción.</li><li>El pool bajó la consulta técnica de 22 s a 11–13 s.</li></ul> **Fallos corregidos (los detectó Claude con pruebas reales):** <ul><li>Tomó la salida de 24 V del robot como una carga de 10 A, lo que dio un falso "incompatible".</li><li>No encontraba en el catálogo un modelo cuyo nombre no coincidiera exactamente.</li><li>El filtro de aptitud eléctrica bloqueaba una consulta legítima sobre el SDK y ROS 2.</li><li>La integración tardaba 49 s.</li><li>Su mitigación de salida segura quitaba todo el formato. Claude la reemplazó por un escape de Markdown.</li><li>No podía correr los tests de integración en su entorno; los corrió Claude.</li></ul> |
 | **Codex** como revisor y consejero (solo lectura) | Revisión integral del proyecto contra la consigna y la matriz de evaluación | **Aporte:** <ul><li>6 errores reales, entre ellos: un rate limit que se alargaba con los rechazos, corriente típica tratada como máxima, cargas omitidas y consumo no contado ante una salida inválida.</li><li>También detectó faltantes de la entrega: la tabla de stack, la captura de login y documentos desactualizados.</li></ul> **Consenso:** <ul><li>Claude verificó y aceptó los 6 errores.</li><li>En un punto Codex cuestionó una decisión que había pedido Claude (borrar citas inválidas sin reintento), y Claude le dio la razón.</li><li>No se aceptó nada sin verificarlo en el código.</li></ul> |
 | **Ollama** (qwen2.5:3b, llama3.2:3b, qwen3-vl:2b) | Benchmark para evaluar si el clasificador A1 puede pasar a un modelo local (sección 7) | **Aporte:** <ul><li>qwen2.5:3b acertó la ruta en 37 de 40 consultas y resistió las 3 inyecciones, por lo que es viable para A1.</li><li>Es unas 6 veces más lento que la nube en CPU.</li></ul> **Fallos observados:** <ul><li>llama3.2:3b obedeció instrucciones incrustadas en la consulta.</li><li>qwen3-vl:2b agotó el timeout en 11 de 14 consultas.</li><li>Con un prompt abreviado, qwen2.5 clasificó una pregunta técnica como `precio`.</li></ul> Esto muestra que un modelo chico depende mucho de la calidad del prompt. |
+
+### Skills y agentes aplicados
+
+Reglas fijas versionadas en el repositorio para que la IA trabaje siempre con el mismo criterio (equivalen a las *skills* de la guía de la cátedra):
+
+| Skill / agente | Qué fija | Uso real |
+|---|---|---|
+| [`CLAUDE.md`](../../CLAUDE.md) del proyecto | Invariante central (el LLM no decide compatibilidad, permisos ni aprobaciones), solo datos públicos o sintéticos, secretos fuera del repo, formato de commits y registro de co-work | Cargado en todas las sesiones de Claude Code |
+| [`arquitecto`](../../.claude/agents/arquitecto.md) | Grafo, contratos, esquema SQL y diagramas, contrastados con el código | Diagramas generados desde el código; encontró que el verificador aceptaba citas a fragmentos no vistos por el redactor |
+| [`auditor-seguridad`](../../.claude/agents/auditor-seguridad.md) | Inyección, secretos, fuga de datos y abuso de cuota; cada mitigación con su test | Auditoría previa al despliegue: 18 hallazgos |
+| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos cubiertos con datos sintéticos marcados | Inventario de 11 fuentes |
+| Reglas comunes de Codex | Rama y carpeta propias, sin secretos ni red, sin commits, tests offline obligatorios, reporte de lo no probado | Todas las tareas delegadas a Codex |
+| Skill oficial `developing-with-streamlit` | Buenas prácticas de Streamlit 1.65 (diseño, chat, dashboards) | Revisión del frontend: detectó que un segundo envío cortaba la consulta en curso |
+
+Hay otros cinco agentes definidos en [`.claude/agents/`](../../.claude/agents/) (UX, evidencia, git, IA local y revisor de entrega); en la práctica esas tareas las resolvió Claude Code directamente o se delegaron a Codex.
 
 ### Reflexión obligatoria de co-work
 
@@ -174,10 +199,24 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 ## 8. Matriz de evaluación final
 
-| Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia |
-|---|---|---|---|
-| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) |
-| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) |
-| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) |
-| Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) |
-| Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) |
+| Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
+|---|---|---|---|---|
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 108+ commits, CI en verde |
+| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código y tabla de stack con alternativas |
+| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | [COMPLETAR tras la prueba con usuario real] |
+| Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30 |
+| Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests |
+
+### Estado final del despliegue
+
+- **Producción:** https://atciu-cygnus.streamlit.app en Streamlit Community Cloud, desplegada automáticamente desde `main`. Acceso público verificado sin cuenta el 6/12/2026.
+- **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
+- **Calidad:** CI en GitHub Actions con 266 tests offline y gitleaks en cada push, más 18 tests de integración corridos contra la base real.
+- **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas se entregan por el campus y se rotan después de la nota.
+
+### Conclusiones
+
+ATCIU está en producción y responde consultas técnicas con citas verificadas en unos 10 segundos y por menos de un centavo de dólar. La decisión de diseño que más pesó fue la frontera entre IA y código: el modelo interpreta y redacta, mientras que permisos, cálculos eléctricos, verificación de citas y aprobaciones quedan en código o en manos de una persona. Las mediciones (latencia, evaluación del RAG, concurrencia, IA local) reemplazaron supuestos por datos, y varias decisiones se tomaron a partir de ellas. Quedan como evolución: medir la calidad de redacción con un set etiquetado, mejorar el orden de la búsqueda híbrida, un rol de base de datos de mínimo privilegio y llevar el clasificador y los embeddings a modelos locales si los documentos pasaran a ser confidenciales.
+
+[COMPLETAR por Martín: confirmar o ajustar la autoevaluación de la tabla]
+
