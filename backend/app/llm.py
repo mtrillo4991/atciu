@@ -55,6 +55,7 @@ def estructurado(nodo: str, sistema: str, usuario: str, esquema: type[BaseModel]
     t0 = time.perf_counter()
     r = cliente().responses.parse(
         model=modelo(),
+        store=os.getenv("OPENAI_STORE", "").strip().lower() == "true",
         input=[{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
         text_format=esquema,
         reasoning={"effort": esfuerzo},

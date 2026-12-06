@@ -36,6 +36,7 @@ from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
 from app.security.autenticacion import validar_sesion
 from app.security.guard import validar_cuota, validar_texto
+from app.security.privacidad import enmascarar_datos_personales
 from app.security.salida_compatibilidad import afirma_aptitud
 
 CODIGOS_VARIANTE = ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
@@ -125,11 +126,15 @@ def guard_input(e: Estado) -> Estado:
     r = validar_texto(e["consulta"])
     if r.permitido:
         r = validar_cuota(e["usuario"]["id"], e["request_id"])
+    # Se enmascara también lo bloqueado: la auditoría conserva el intento sin guardar datos personales.
+    consulta, tipos = enmascarar_datos_personales(e["consulta"])
+    if tipos:
+        log_evento(evento="datos_personales_enmascarados", request_id=e["request_id"], tipos=tipos)
     if not r.permitido:
         log_evento(evento="bloqueo", request_id=e["request_id"], motivo=r.motivo, usuario=e["usuario"]["username"])
-        return {"estado": "failed", "motivo_bloqueo": r.motivo, "respuesta": r.mensaje_usuario,
+        return {"consulta": consulta, "estado": "failed", "motivo_bloqueo": r.motivo, "respuesta": r.mensaje_usuario,
                 "advertencias": [], "citas": [], "pasos": _paso("guard_input", t0)}
-    return {"pasos": _paso("guard_input", t0)}
+    return {"consulta": consulta, "pasos": _paso("guard_input", t0)}
 
 
 def _clasificar_local(e: Estado, sistema: str, usuario: str) -> tuple[Clasificacion | None, list]:

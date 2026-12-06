@@ -37,3 +37,22 @@ def test_estructurado_configura_responses_por_nodo(monkeypatch, nodo, verbosidad
     verbosidad = "high" if configurado else verbosidad_default
     assert kwargs.get("text") == ({"verbosity": verbosidad} if verbosidad else None)
     assert kwargs["text_format"] is Salida
+
+
+@pytest.mark.parametrize("opcion,esperado", [(None, False), ("false", False), ("true", True), ("error", False)])
+def test_estructurado_configura_almacenamiento(monkeypatch, opcion, esperado):
+    if opcion is None:
+        monkeypatch.delenv("OPENAI_STORE", raising=False)
+    else:
+        monkeypatch.setenv("OPENAI_STORE", opcion)
+    cliente = Mock()
+    cliente.responses.parse.return_value = Mock(
+        output_parsed=Salida(valor="prueba"), usage=Mock(input_tokens=20, output_tokens=5),
+    )
+    monkeypatch.setattr(llm, "cliente", lambda: cliente)
+    monkeypatch.setattr(llm, "log_evento", Mock())
+
+    llm.estructurado("clasificar", "sistema", "usuario", Salida, "CON-prueba")
+
+    cliente.responses.parse.assert_called_once()
+    assert cliente.responses.parse.call_args.kwargs["store"] is esperado
