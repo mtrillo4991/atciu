@@ -2,6 +2,7 @@
 import re
 import sys
 import time
+from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
@@ -11,6 +12,8 @@ import streamlit as st  # noqa: E402
 from app.graph.aprobacion import decidir, estados_propios, pendientes  # noqa: E402
 from app.graph.consulta import estado_inicial, grafo  # noqa: E402
 from app.observability import panel  # noqa: E402
+from app.presentacion import ETIQUETAS, filas_chequeos, glosario  # noqa: E402
+from app.rag.presentacion import limpiar_fragmento  # noqa: E402
 from app.security.guard import MAX_CHARS, validar_texto  # noqa: E402
 from app.security.autenticacion import MENSAJE_LOGIN, SesionRevocada, autenticar, validar_sesion  # noqa: E402
 from app.security.markdown_seguro import markdown_seguro  # noqa: E402
@@ -38,8 +41,6 @@ EJEMPLOS = ["¿Qué diferencia hay entre el Go2 PRO y el Go2 EDU en desarrollo?"
             "¿Cuál es la autonomía y la batería del G1?",
             "¿Cómo hago caminar al B2 desde Python con el SDK?",
             "¿Qué corriente da la salida de 24 V del B2 y cuál es su pinout?"]
-RESULTADO_CHEQUEO = {"compatible": "✓ Compatible", "incompatible": "✕ Incompatible",
-                     "data_insufficient": "⚠ Datos insuficientes"}
 
 
 # ---------------------------------------------------------------- login
@@ -70,27 +71,27 @@ def login() -> None:
 
 # ---------------------------------------------------------------- render de respuestas
 def render_chequeos(chequeos, resultado):
-    if resultado in RESULTADO_CHEQUEO:
-        st.text("Resultado de los chequeos: " + RESULTADO_CHEQUEO[resultado])
-    filas = []
-    for chequeo in chequeos:
-        parametros = chequeo["parametros"]
-        datos = [(campo, dato) for campo, dato in parametros.items()
-                 if isinstance(dato, dict) and dato.get("valor") is not None]
-        componentes = parametros.get("componente") or ", ".join(parametros.get("componentes", {}).values())
-        descripcion = RESULTADO_CHEQUEO[chequeo["resultado"]]
-        if chequeo["regla"] == "identificar_componente" and chequeo["resultado"] == "compatible":
-            descripcion = "Identificado"
-        filas.append({
-            "Chequeo": chequeo["regla"].replace("_", " "),
-            "Componente": componentes or "—",
-            "Resultado": descripcion,
-            "Faltantes": ", ".join(chequeo["faltantes"]) or "—",
-            "Parámetros": " · ".join(f"{k}: {d['valor']} {d.get('unidad', '')}".strip() for k, d in datos) or "—",
-            "Fuentes": ", ".join(dict.fromkeys(d["fuente"] for _, d in datos if d.get("fuente"))) or "—",
-        })
-    if filas:
-        st.dataframe(filas, hide_index=True, width="stretch")
+    if resultado in ETIQUETAS:
+        st.write("Resultado de los chequeos: " + ETIQUETAS[resultado])
+    filas = filas_chequeos(chequeos)
+    if not filas:
+        return
+    celdas = []
+    for fila in filas:
+        detalle = "<br>".join(
+            f"<strong>{campo}:</strong> {escape(fila[campo])}"
+            for campo in ("Componente", "Faltantes", "Parámetros", "Fuentes") if fila[campo] != "—"
+        )
+        celdas.append(f"<tr><th scope='row'>{escape(fila['Chequeo'])}</th>"
+                      f"<td>{escape(fila['Resultado'])}</td><td>{detalle or '—'}</td></tr>")
+    st.html(
+        "<style>.chequeos th,.chequeos td{text-align:left;vertical-align:top;padding:.4rem .5rem;"
+        "border-bottom:1px solid rgba(49,51,63,.15)}</style>"
+        "<table class='chequeos' style='width:100%;table-layout:fixed;overflow-wrap:anywhere;border-collapse:collapse'>"
+        "<thead><tr><th scope='col' style='width:25%'>Chequeo</th>"
+        "<th scope='col' style='width:25%'>Resultado</th><th scope='col'>Detalle</th></tr></thead>"
+        f"<tbody>{''.join(celdas)}</tbody></table>"
+    )
 
 
 def cerrar_sesion_revocada(exc: SesionRevocada) -> None:
@@ -180,6 +181,10 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
         st.markdown(texto)
     for adv in item["advertencias"]:
         st.caption("⚠️ " + markdown_seguro(re.sub(r"\s*\[c:\d+\]", "", adv)))
+    # Coincidencia con el mundo real (Nielsen 2): glosario fijo para quien no es de ingeniería.
+    if st.session_state.get("usuario", {}).get("rol") == "comercial":
+        if terminos := glosario(item["respuesta"]):
+            st.caption("📖 **Términos técnicos:** " + " · ".join(f"**{t}**: {d}" for t, d in terminos))
     if item["citas"]:
         with st.expander(f"Fuentes citadas ({len(item['citas'])})", expanded=False):
             for cid in item["citas"]:
@@ -196,7 +201,10 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
                 sufijo = f" · _{', '.join(marcas)}_" if marcas else ""
                 enlace = f" · [abrir]({e.url})" if e.url else ""
                 st.markdown(f"**[{orden[cid]}] {e.fuente_id}** — {e.titulo} · {e.seccion or ''}{sufijo}{enlace}")
-                st.code(e.contenido.split("\n", 1)[-1][:700], language=None, wrap_lines=True)
+                encabezado, separador, resto = e.contenido.partition("\n")
+                fragmento = resto if separador and encabezado.startswith(f"[{e.fuente_id} · ") else e.contenido
+                if fragmento := limpiar_fragmento(fragmento)[:700]:
+                    st.code(fragmento, language=None, wrap_lines=True)
     elif item["evidencias"] and (estado == "needs_evidence" or item.get("resultado_compat")):
         with st.expander("Fuentes encontradas"):
             for e in item["evidencias"][:6]:
