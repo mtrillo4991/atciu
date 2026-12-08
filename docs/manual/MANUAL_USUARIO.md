@@ -19,6 +19,8 @@ ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y t
 - **Datos insuficientes** — falta información para afirmar algo; el sistema no completa con suposiciones.
 - **Pendiente de revisión** — el informe existe, pero todavía no lo aprobó ingeniería.
 - **Ficticio** — dato sintético para el trabajo académico.
+- **⚠️ Fuente secundaria** — el dato viene de un integrador, no de Unitree. Este aviso lo pone el sistema según la ficha de la fuente, no la IA.
+- **📖 Términos técnicos** — si tu rol es Comercial, debajo de la respuesta aparece una explicación corta de la jerga que usó (por ejemplo VIH, RS485, mAh).
 
 ### 1.1 Qué puede hacer cada rol
 
@@ -51,7 +53,7 @@ Los permisos se controlan en el código y en la base de datos, no por instruccio
 
 1. Escribí la pregunta como se la harías a un colega: «¿Cuál es la autonomía y la batería del G1?».
 2. Mientras procesa, vas a ver los pasos que va cumpliendo (buscar en la documentación, evaluar la evidencia, redactar, verificar las citas). Una consulta técnica tarda alrededor de 10 segundos; una de integración, 15-20. Durante ese tiempo el campo de escritura queda bloqueado para que no se corte la consulta en curso.
-3. Leé la respuesta y abrí **Fuentes citadas** para ver el texto original de cada cita.
+3. Leé la respuesta y abrí **Fuentes citadas** para ver el texto original de cada cita. Ese texto se muestra tal como está en el documento original, que muchas veces está en inglés.
 
 ![Respuesta con citas](../evidencia/capturas/01a_consulta_tecnica_g1.png)
 
@@ -74,7 +76,9 @@ Los permisos se controlan en el código y en la base de datos, no por instruccio
 
 Preguntá si un componente se puede conectar a un robot, por ejemplo: «¿Puedo alimentar una baliza Patlite LR6 desde la salida de 24 V del B2?».
 
-ATCIU arma un **informe de integración** con una tabla de chequeos (tensión, nivel lógico, corriente). Cada chequeo dice **Compatible**, **Incompatible** o **Datos insuficientes**, con los valores y las fuentes usadas. Los cálculos los hace el código, no la IA.
+ATCIU arma un **informe de integración** con una tabla de chequeos (tensión en rango, niveles lógicos, corriente del grupo). Cada fila dice **Compatible**, **Incompatible** o **Datos insuficientes**, y en la columna **Detalle** muestra el componente, los datos que faltan, los valores usados y sus fuentes. Los cálculos los hace el código, no la IA.
+
+![Tabla de chequeos](../evidencia/capturas/ux/despues_T4_tabla.png)
 
 ![Informe de integración](../evidencia/capturas/03_integracion_patlite_b2.png)
 

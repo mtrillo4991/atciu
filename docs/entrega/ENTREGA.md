@@ -134,12 +134,12 @@ Cuestionario de cierre (1 a 5): progreso visible **5**, comprensión sin saber d
 | 8. Diseño estético y minimalista | Parcial | Cinco avisos ⚠️ en una sola respuesta y fragmentos crudos de PDF diluyen lo importante. La tabla de chequeos queda cortada a la derecha ([captura T4](../evidencia/capturas/ux/ux_u1_T4_1.png)) |
 | 9. Ayuda para reconocer errores | Parcial | Mensaje de fuera de alcance claro (T3) y P5 = 5. Pero el modelo agregó un aviso falso de "fuente secundaria" sobre M01, que en la base es oficial (`es_secundaria = false`), y el participante lo notó |
 
-**Hallazgos priorizados:**
-1. **Adaptar el lenguaje al rol Comercial (H2, severidad alta).** Explicar la jerga técnica, traducir los datos al español y no mostrar códigos internos.
-2. **Avisos generados por el modelo (H8 y H9).** Que la marca de "fuente secundaria" la ponga el código a partir de `es_secundaria`, no el LLM, y que se reduzcan los avisos redundantes.
-3. **Presentación de las fuentes.** Ajustar el ancho de la tabla de chequeos y limpiar los fragmentos de PDF.
+**Mejoras aplicadas el mismo día** y verificadas repitiendo las consultas con servicios reales ([detalle y capturas](../ux/resultados_prueba_usuario.md#mejoras-aplicadas-el-8122026)):
+1. **H2.** Redacción en español sin códigos internos y, para el rol Comercial, un glosario fijo de la jerga (VIH, RS485, mAh…) que no depende del LLM.
+2. **H8 y H9.** El aviso de fuente secundaria o dato ficticio lo pone el código según la ficha de la fuente, y el LLM aporta como máximo dos avisos de seguridad. En T4 se pasó de 5 avisos, uno de ellos falso, a 3 pertinentes.
+3. **H8.** Tabla de chequeos de tres columnas, que se lee completa en el ancho del chat, y fragmentos de fuente limpios.
 
-Fuera de la interfaz, la prueba también detectó problemas de calidad del RAG: una tabla de Unitree con símbolos ● y ○ mal interpretada (T5) y una variante de robot no distinguida (T6). Es un único participante, así que los hallazgos son cualitativos.
+Fuera de la interfaz, la prueba también detectó problemas de calidad del RAG: una tabla de Unitree con símbolos ● y ○ mal interpretada (T5) y una variante de robot no distinguida (T6). Es un único participante, así que los hallazgos son cualitativos. Los juicios de la tabla corresponden a la prueba original y sin una nueva prueba con usuario no se vuelven a juzgar.
 
 ## 5. Log de ciberseguridad OWASP
 
@@ -256,7 +256,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 |---|---|---|---|---|
 | App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 119 commits progresivos (al 8/12), CI en verde. Salvedad: en el plan gratuito puede estar en hibernación y tardar 1-3 min en despertar |
 | Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código (componentes, grafo, 3 de secuencia y entidad-relación), tabla de stack frente a alternativas y ADRs |
-| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial; las mejoras quedan priorizadas. Límite: un solo participante |
+| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial. Las mejoras se aplicaron y verificaron con servicios reales el mismo día. Límite: un solo participante y sin nueva prueba posterior |
 | Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |
 | Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests. Pendiente como mejora: rol de base de datos de mínimo privilegio |
 

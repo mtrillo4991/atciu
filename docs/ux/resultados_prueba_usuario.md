@@ -46,6 +46,24 @@ Prueba moderada según el [guion](guion_prueba_usuario.txt), realizada el 8/12/2
 
 **Lo que funcionó:** el progreso visible durante la espera (P1 = 5), la derivación de precios (T3), el estado "Pendiente de revisión de ingeniería" (no creyó que estuviera aprobado), "Nueva conversación" (P3 = 5) y las fuentes citadas (P4 = 4).
 
+## Mejoras aplicadas el 8/12/2026
+
+Implementación de Codex en la rama `feat/ux-prueba1`, con revisión, ajustes y verificación de Claude Code. Se repitieron las consultas T2, T4, T5 y T6 con el usuario `comercial_demo` contra OpenAI y la base reales, y se revisó la interfaz en Chrome con Playwright.
+
+| Hallazgo | Cambio | Verificación |
+|---|---|---|
+| 1. Jerga sin explicar | Instrucción de redacción solo para el rol Comercial (resumen en lenguaje llano y términos explicados) y **glosario fijo** debajo de la respuesta, que no depende del LLM (`app/presentacion.py`) | T4 mostró el glosario de VIH/VIL/VOH/VOL y T2 el de mAh ([captura](../evidencia/capturas/ux/despues_T4_glosario.png)). El LLM explicó RS485 y Ethernet en una corrida, pero no siempre: por eso el glosario es determinístico |
+| 2. Inglés y códigos internos | Redacción íntegra en español, informe calculado traducido antes de llegar al LLM y red de seguridad que reemplaza códigos internos en el texto final | Sin "data_insufficient" ni nombres de reglas en las respuestas repetidas |
+| 3. Aviso falso de fuente secundaria | El LLM ya no escribe avisos de fuente secundaria ni de dato ficticio. Los agrega el código a partir de `es_secundaria` y `origen` de las evidencias citadas, y se filtran los que escriba el modelo | Test de regresión con el caso M01. En T2 y T4 no apareció el aviso falso |
+| 4. Exceso de avisos | Como máximo 2 avisos del LLM, solo de seguridad eléctrica o física, deduplicados; el LLM no ofrece acciones de seguimiento | T4 pasó de 5 avisos (uno falso) a 3: polaridad, rango de tensión y el aviso de integración |
+| 5. Tabla cortada | Tabla de tres columnas (Chequeo, Resultado, Detalle) que ajusta el texto al ancho del chat, con etiquetas en español; se usa también en la bandeja de revisiones | [Captura](../evidencia/capturas/ux/despues_T4_tabla.png) |
+| Fragmentos crudos | Limpieza solo de visualización (líneas sueltas de 1 o 2 caracteres, caracteres de reemplazo y líneas duplicadas); la base no se modifica | "Upright" duplicado y las líneas "J" y "P" ya no aparecen |
+
+**Pendientes:**
+- **Hallazgos 6 y 7 (calidad del RAG).** La tabla de Unitree con ● y ○ sigue sin leyenda en la fuente cargada, y el modelo lo aclara en lugar de inventar un significado.
+- **Variabilidad de la extracción.** Al repetir T4 se observó que la extracción de parámetros con el LLM no es determinista: en una corrida el chequeo de corriente dio "Compatible" y en otra "Datos insuficientes". El motor de reglas es determinístico, pero sus entradas no. Queda registrado como riesgo: la aprobación humana del informe es la barrera.
+- **Nueva prueba con usuario.** Los juicios de la tabla de Nielsen corresponden a la prueba original. Sin una segunda prueba con usuario no se pueden volver a juzgar.
+
 ## Límites de la prueba
 
 - **Un solo participante.** Los hallazgos son cualitativos y no permiten generalizar. La plantilla de la hoja de respuestas admite más participantes (`respuestas_prueba_usuario_N`).
