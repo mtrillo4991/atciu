@@ -339,3 +339,64 @@ def test_registra_uso_de_respuesta_invalida_antes_de_propagar(monkeypatch, con_u
         assert uso.costo_usd == pytest.approx((21 * 0.75 + 8 * 4.50) / 1_000_000)
     else:
         registrar.assert_not_called()
+
+
+@pytest.mark.parametrize("rol", ["comercial", "ingenieria", "admin"])
+def test_redaccion_usa_etiquetas_y_adapta_solo_al_rol_comercial(entorno, monkeypatch, rol):
+    respuestas, _ = entorno
+    respuestas.update(clasificar={**CLASIF, "intencion": "integracion"},
+                      redactar={"respuesta": "Resultado: data_insufficient; falta VIH_MIN [c:1].",
+                                "advertencias": ["Verificá el límite indicado en vol_max [c:1]."]})
+    llm = Mock(wraps=gc.llm.estructurado)
+    monkeypatch.setattr(gc.llm, "estructurado", llm)
+    salida = gc.grafo().invoke(gc.estado_inicial("¿Puedo alimentar una baliza con el B2?", {**USUARIO, "rol": rol}))
+
+    sistema, usuario = next(llamada.args[1:3] for llamada in llm.call_args_list if llamada.args[0] == "redactar")
+    assert (gc.prompts.REDACTOR_COMERCIAL in sistema) == (rol == "comercial")
+    assert "íntegramente en español" in sistema
+    informe = usuario.split("Informe calculado:\n")[1]
+    assert "Datos insuficientes" in informe and "Tensión en rango" in informe
+    assert "data_insufficient" not in informe and "tension_en_rango" not in informe
+    assert salida["respuesta"] == "Resultado: Datos insuficientes; falta VIH mínimo [c:1]."
+    assert "VOL máximo [c:1]" in salida["advertencias"][0]
+    assert salida["resultado_compat"] == "data_insufficient"
+    assert salida["estado"] == "pending_review" and salida["citas"] == [1]
+
+
+@pytest.mark.parametrize("cita_secundaria", ["ninguna", "respuesta", "advertencia"])
+def test_avisos_de_origen_se_basan_en_citas_verificadas(entorno, monkeypatch, cita_secundaria):
+    respuestas, _ = entorno
+    evidencias = [_ev(1, "M01"), _ev(2, "F02"), _ev(3, "F02"), _ev(4, "F04"), _ev(5, "F05")]
+    evidencias[1].es_secundaria = evidencias[2].es_secundaria = True
+    evidencias[3].origen = evidencias[4].origen = "sintetico"
+    monkeypatch.setattr(gc, "buscar", lambda *a, **k: (evidencias, 0))
+    cuerpo = "Da 10 A en total [c:1]. Dato de ejemplo [c:4]."
+    avisos = ["M01 es una fuente SECUNDARIA.", "La guía M01 contiene un dato ficticio."]
+    if cita_secundaria == "respuesta":
+        cuerpo += "Hay otro límite [c:2] [c:3]."
+    elif cita_secundaria == "advertencia":
+        avisos.append("Evitá sobrecargar la salida [c:2] [c:3].")
+    respuestas.update(clasificar=CLASIF,
+                      evaluar_evidencia={"ids_relevantes": [1, 2, 3, 4, 5], "suficiente": True, "faltante": ""},
+                      redactar={"respuesta": cuerpo, "advertencias": avisos})
+
+    salida = _correr()
+    assert salida["estado"] == "completed"
+    assert len(salida["advertencias"]) == 1 + (cita_secundaria != "ninguna") + (cita_secundaria == "advertencia")
+    assert "Dato ficticio: F04 — doc." in salida["advertencias"]
+    assert salida["advertencias"].count("Fuente secundaria: F02 — doc.") == (cita_secundaria != "ninguna")
+    assert all("M01" not in aviso and "F05" not in aviso for aviso in salida["advertencias"])
+
+
+def test_tope_y_deduplicacion_de_avisos_del_llm_preservan_aviso_parcial(entorno):
+    respuestas, _ = entorno
+    respuestas.update(clasificar=CLASIF,
+                      evaluar_evidencia={"ids_relevantes": [1], "suficiente": False, "faltante": "el consumo"},
+                      redactar={"respuesta": "Da 10 A en total [c:1].",
+                                "advertencias": ["Evitá cortocircuitos.", "  EVITÁ   cortocircuitos ",
+                                                 "Desenergizá antes de manipular.", "Aislá los terminales."]})
+
+    assert _correr()["advertencias"] == [
+        "Evitá cortocircuitos.", "Desenergizá antes de manipular.",
+        "Respuesta parcial. Falta en la documentación aprobada: el consumo.",
+    ]

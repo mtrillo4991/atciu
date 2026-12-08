@@ -31,6 +31,7 @@ from app.graph import prompts
 from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
 from app.observability.registro import log_evento
 from app.precios import costo_usd
+from app.presentacion import ETIQUETAS, traducir_codigos
 from app.rag.busqueda import K_PRODUCCION, Evidencia, buscar, texto_busqueda
 from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
@@ -86,6 +87,7 @@ class Estado(TypedDict, total=False):
     evaluacion: dict
     respuesta: str
     advertencias: list
+    advertencias_llm: list[str]
     citas: list
     error_citas: str
     intentos_redaccion: int
@@ -214,7 +216,7 @@ def sin_evidencia(e: Estado) -> Estado:
     faltante = e["evaluacion"].get("faltante") or "No hay información suficiente."
     return {"estado": "data_insufficient", "citas": [], "advertencias": [],
             "respuesta": "No encontré información suficiente en la documentación aprobada para responder esta consulta. "
-                         f"Falta: {faltante}", "pasos": [("sin_evidencia", 0)]}
+                         f"Falta: {traducir_codigos(faltante)}", "pasos": [("sin_evidencia", 0)]}
 
 
 def extraer_parametros(e: Estado) -> Estado:
@@ -276,42 +278,84 @@ def redactar(e: Estado) -> Estado:
     integracion = e["clasificacion"]["intencion"] == "integracion"
     if integracion and not usadas:
         return {"respuesta": "La tabla muestra los chequeos y los datos faltantes del informe.",
-                "advertencias": [prompts.AVISO_INTEGRACION], "pasos": _paso("redactar", t0)}
+                "advertencias": [prompts.AVISO_INTEGRACION], "advertencias_llm": [],
+                "pasos": _paso("redactar", t0)}
     informe = ""
     if integracion:
-        informe = "\n\nInforme calculado:\n" + json.dumps(
-            {"resultado": e["resultado_compat"], "interfaz": e["datos_integracion"]["nombre_interfaz"],
-             "chequeos": e["chequeos"]}, ensure_ascii=False)
+        chequeos = [{**c, "resultado": ETIQUETAS[c["resultado"]]} for c in e["chequeos"]]
+        informe = "\n\nInforme calculado:\n" + traducir_codigos(json.dumps(
+            {"resultado": ETIQUETAS[e["resultado_compat"]], "interfaz": e["datos_integracion"]["nombre_interfaz"],
+             "chequeos": chequeos}, ensure_ascii=False))
     correccion = ""
     if e.get("error_citas"):
         correccion = (f"\n\nTu respuesta anterior fue rechazada por el verificador: {e['error_citas']}. "
                       "Usá únicamente citas de los fragmentos provistos y evitá afirmaciones de aptitud.")
+    sistema = prompts.REDACTOR
+    if integracion:
+        sistema += prompts.REDACTOR_INTEGRACION
+    if e["usuario"]["rol"] == "comercial":
+        sistema += prompts.REDACTOR_COMERCIAL
     salida, uso = _estructurado(
-        e, "redactar", prompts.REDACTOR + (prompts.REDACTOR_INTEGRACION if integracion else ""),
+        e, "redactar", sistema,
         f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(usadas)}{informe}{correccion}",
         Redaccion, e["request_id"], esfuerzo="low")
-    advertencias = list(salida.advertencias)
+    advertencias = []
     if not e["evaluacion"].get("suficiente", True):
         faltante = e["evaluacion"].get("faltante") or "parte de la información pedida"
         advertencias.append(f"Respuesta parcial. Falta en la documentación aprobada: {faltante.rstrip('.')}.")
     if integracion:
         advertencias.append(prompts.AVISO_INTEGRACION)
-    return {"respuesta": salida.respuesta, "advertencias": advertencias, "uso": registrar_uso(e, [uso]),
+    return {"respuesta": salida.respuesta, "advertencias": advertencias,
+            "advertencias_llm": salida.advertencias, "uso": registrar_uso(e, [uso]),
             "intentos_redaccion": e.get("intentos_redaccion", 0) + 1, "pasos": _paso("redactar", t0)}
+
+
+_CITA = re.compile(r"\[c:(\d+)\]")
+
+
+def _filtrar_advertencias_llm(advertencias: list[str]) -> list[str]:
+    def clave(texto):
+        return " ".join(texto.casefold().split()).rstrip(".")
+
+    vistas = {clave(prompts.AVISO_INTEGRACION)}
+    resultado = []
+    for aviso in advertencias:
+        normalizado = clave(aviso)
+        if not normalizado or normalizado in vistas or re.search(r"secundari|fictici[oa]", normalizado):
+            continue
+        vistas.add(normalizado)
+        resultado.append(aviso.strip())
+        if len(resultado) == 2:
+            break
+    return resultado
+
+
+def _advertencias_finales(e: Estado, citas: set[int], advertencias: list[str]) -> list[str]:
+    resultado = list(map(traducir_codigos, advertencias))
+    ids = citas | {int(cid) for aviso in advertencias for cid in _CITA.findall(aviso)}
+    for ev in e.get("evidencias", []):
+        if ev.chunk_id not in ids:
+            continue
+        if ev.es_secundaria:
+            resultado.append(f"Fuente secundaria: {ev.fuente_id} — {ev.titulo}.")
+        if ev.origen == "sintetico":
+            resultado.append(f"Dato ficticio: {ev.fuente_id} — {ev.titulo}.")
+    return list(dict.fromkeys(resultado))
 
 
 def verificar_citas(e: Estado) -> Estado:
     """Determinístico: toda cita debe ser uno de los fragmentos entregados al redactor y debe haber al menos una."""
     t0 = time.perf_counter()
-    patron_cita = re.compile(r"\[c:(\d+)\]")
-    citas = {int(x) for x in patron_cita.findall(e["respuesta"])}
+    citas = {int(x) for x in _CITA.findall(e["respuesta"])}
     validos = set(e["evaluacion"]["ids_relevantes"])  # solo lo que el redactor vio, no todo lo recuperado
     integracion = e["clasificacion"]["intencion"] == "integracion"
     estado_valido = "pending_review" if integracion else "completed"
     # El grafo genera informes antes de toda aprobación humana. Las advertencias del
     # redactor también forman parte de la salida que recibe el usuario.
-    advertencias = [a for a in e.get("advertencias", []) if a != prompts.AVISO_INTEGRACION]
-    citas_advertencias = {int(x) for a in advertencias for x in patron_cita.findall(a)}
+    del_llm = e.get("advertencias_llm", [])
+    del_sistema = e.get("advertencias", [])
+    advertencias = [a for a in [*del_llm, *del_sistema] if a != prompts.AVISO_INTEGRACION]
+    citas_advertencias = {int(x) for a in advertencias for x in _CITA.findall(a)}
     invalidas = sorted((citas | citas_advertencias) - validos)
     aptitud = afirma_aptitud(e["respuesta"], *advertencias, integracion=integracion)
     if aptitud:
@@ -321,7 +365,10 @@ def verificar_citas(e: Estado) -> Estado:
     elif invalidas:
         error = f"cita IDs inexistentes: {invalidas}"
     else:
-        return {"estado": estado_valido, "citas": sorted(citas), "error_citas": "", "pasos": _paso("verificar_citas", t0)}
+        return {"estado": estado_valido, "citas": sorted(citas), "error_citas": "",
+                "respuesta": traducir_codigos(e["respuesta"]),
+                "advertencias": _advertencias_finales(e, citas, _filtrar_advertencias_llm(del_llm) + del_sistema),
+                "pasos": _paso("verificar_citas", t0)}
     log_evento(evento="citas_invalidas", request_id=e["request_id"], detalle=error, intento=e.get("intentos_redaccion"))
     if e.get("intentos_redaccion", 0) >= MAX_INTENTOS_REDACCION:
         respuesta = ("La redacción automática no pasó la verificación. Revisá las fuentes disponibles." if aptitud
@@ -331,10 +378,12 @@ def verificar_citas(e: Estado) -> Estado:
         if integracion:
             advertencias_fallback = [prompts.AVISO_INTEGRACION]
         elif not aptitud:
-            advertencias_fallback = [a for a in advertencias
-                                     if {int(x) for x in patron_cita.findall(a)} <= validos]
+            validas_llm = [a for a in del_llm if {int(x) for x in _CITA.findall(a)} <= validos]
+            validas_sistema = [a for a in del_sistema if a != prompts.AVISO_INTEGRACION
+                               and {int(x) for x in _CITA.findall(a)} <= validos]
+            advertencias_fallback = _filtrar_advertencias_llm(validas_llm) + validas_sistema
         return {"estado": "pending_review" if integracion else "needs_evidence", "citas": [],
-                "error_citas": error, "advertencias": advertencias_fallback,
+                "error_citas": error, "advertencias": _advertencias_finales(e, set(), advertencias_fallback),
                 "respuesta": respuesta, "pasos": _paso("verificar_citas", t0)}
     return {"error_citas": error, "pasos": _paso("verificar_citas", t0)}
 
