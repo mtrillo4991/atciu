@@ -115,17 +115,31 @@ Otras capturas: [consulta de precio derivada](../evidencia/capturas/02_consulta_
 
 ## 4. Evaluación UX/UI y heurísticas de Nielsen
 
-[COMPLETAR: resultados de la prueba con usuario real (perfil, tareas, tiempos, errores, citas textuales) y juicio de cada heurística]
+Prueba moderada con un usuario real el 8/12/2026 (32 min, app en producción, rol Comercial), según el [guion](../ux/guion_prueba_usuario.txt). El participante trabaja en el área comercial de una integradora de robótica y no tiene formación en electrónica, que es el perfil destinatario del rol. [Resultados completos y capturas](../ux/resultados_prueba_usuario.md).
 
-Prueba con usuario según el [guion](../ux/guion_prueba_usuario.txt): tareas, criterios de éxito, planilla de observación y cuestionario de cierre.
-
-| Heurística de Nielsen | ¿Cumple? (Sí / Parcial / No) | Evidencia en el sistema |
+| Tarea | Resultado | Tiempo |
 |---|---|---|
-| 1. Visibilidad del estado del sistema | [COMPLETAR] | Progreso nodo por nodo durante la consulta; estado de los informes de integración |
-| 2. Coincidencia con el mundo real | [COMPLETAR] | Vocabulario técnico del dominio; derivación de precios a Comercial. Hallazgo propio: el panel de uso muestra nombres de columna técnicos, "None" y fechas en inglés |
-| 3. Control y libertad del usuario | [COMPLETAR] | "Nueva conversación", "Cerrar sesión"; no se puede cancelar una consulta en curso |
-| 5. Prevención de errores | [COMPLETAR] | Límite de 1000 caracteres; el informe de integración queda pendiente hasta que lo apruebe ingeniería |
-| 9. Ayuda para reconocer errores | [COMPLETAR] | Mensajes para inyección, límite por minuto, presupuesto y fallos del proveedor, con identificador de consulta y sin trazas |
+| T1 Ingresar · T2 Batería del G1 con su fuente · T3 Precio del Go2 X · T5 Empezar de cero | Logradas sin ayuda | 2–3 min c/u |
+| T4 Baliza Patlite LR6 en la salida de 24 V del B2 | Lograda **con ayuda** (jerga VIH/VIL/VOH/VOL) | 5 min |
+| T6 Pregunta libre (conexión a la PC de desarrollo del Go2) | Útil en parte | 3 min |
+
+Cuestionario de cierre (1 a 5): progreso visible **5**, comprensión sin saber de robots **3**, empezar de nuevo **5**, confianza por las fuentes **4**, claridad cuando no puede responder **5**. Cita textual: *"las respuestas no son tan claras y se inclinan a lo técnico muy rápidamente"*.
+
+| Heurística de Nielsen | ¿Cumple? | Evidencia en el sistema y en la prueba |
+|---|---|---|
+| 1. Visibilidad del estado del sistema | Sí | Progreso nodo por nodo durante la consulta y estado de los informes. En T4 el participante siguió los pasos durante la espera (15,5 s); P1 = 5 |
+| 2. Coincidencia con el mundo real | **No** (para el rol Comercial) | Jerga sin explicar (VIH/VIL/VOH/VOL, RS485), fragmentos en inglés y códigos internos ("data_insufficient") dentro de la respuesta; T4 necesitó ayuda y P2 = 3. La derivación de precios sí habla el idioma del usuario (T3) |
+| 3. Control y libertad del usuario | Sí, con límite | "Nueva conversación" encontrada sin ayuda (T5) y P3 = 5. Límite: no se puede cancelar una consulta en curso |
+| 5. Prevención de errores | Sí | El informe de integración queda "Pendiente de revisión de ingeniería" y el participante no lo tomó como aprobado (T4). El campo de texto se bloquea mientras se procesa, para evitar un segundo envío que cortaría la consulta |
+| 8. Diseño estético y minimalista | Parcial | Cinco avisos ⚠️ en una sola respuesta y fragmentos crudos de PDF diluyen lo importante. La tabla de chequeos queda cortada a la derecha ([captura T4](../evidencia/capturas/ux/ux_u1_T4_1.png)) |
+| 9. Ayuda para reconocer errores | Parcial | Mensaje de fuera de alcance claro (T3) y P5 = 5. Pero el modelo agregó un aviso falso de "fuente secundaria" sobre M01, que en la base es oficial (`es_secundaria = false`), y el participante lo notó |
+
+**Hallazgos priorizados:**
+1. **Adaptar el lenguaje al rol Comercial (H2, severidad alta).** Explicar la jerga técnica, traducir los datos al español y no mostrar códigos internos.
+2. **Avisos generados por el modelo (H8 y H9).** Que la marca de "fuente secundaria" la ponga el código a partir de `es_secundaria`, no el LLM, y que se reduzcan los avisos redundantes.
+3. **Presentación de las fuentes.** Ajustar el ancho de la tabla de chequeos y limpiar los fragmentos de PDF.
+
+Fuera de la interfaz, la prueba también detectó problemas de calidad del RAG: una tabla de Unitree con símbolos ● y ○ mal interpretada (T5) y una variante de robot no distinguida (T6). Es un único participante, así que los hallazgos son cualitativos.
 
 ## 5. Log de ciberseguridad OWASP
 
@@ -242,7 +256,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 |---|---|---|---|---|
 | App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 119 commits progresivos (al 8/12), CI en verde. Salvedad: en el plan gratuito puede estar en hibernación y tardar 1-3 min en despertar |
 | Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código (componentes, grafo, 3 de secuencia y entidad-relación), tabla de stack frente a alternativas y ADRs |
-| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | [COMPLETAR tras la prueba con usuario real] |
+| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial; las mejoras quedan priorizadas. Límite: un solo participante |
 | Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |
 | Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests. Pendiente como mejora: rol de base de datos de mínimo privilegio |
 
