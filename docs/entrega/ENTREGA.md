@@ -240,11 +240,11 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 | Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
 |---|---|---|---|---|
-| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 108+ commits, CI en verde |
-| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código y tabla de stack con alternativas |
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 119 commits progresivos (al 8/12), CI en verde. Salvedad: en el plan gratuito puede estar en hibernación y tardar 1-3 min en despertar |
+| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código (componentes, grafo, 3 de secuencia y entidad-relación), tabla de stack frente a alternativas y ADRs |
 | Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | [COMPLETAR tras la prueba con usuario real] |
-| Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30 |
-| Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests |
+| Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |
+| Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests. Pendiente como mejora: rol de base de datos de mínimo privilegio |
 
 ### Estado final del despliegue
 
@@ -256,6 +256,4 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 ### Conclusiones
 
 ATCIU está en producción y responde consultas técnicas con citas verificadas en unos 10 segundos y por menos de un centavo de dólar. La decisión de diseño que más pesó fue la frontera entre IA y código: el modelo interpreta y redacta, mientras que permisos, cálculos eléctricos, verificación de citas y aprobaciones quedan en código o en manos de una persona. Las mediciones (latencia, evaluación del RAG, concurrencia, IA local) reemplazaron supuestos por datos, y varias decisiones se tomaron a partir de ellas. Quedan como evolución: medir la calidad de redacción con un set etiquetado, mejorar el orden de la búsqueda híbrida, un rol de base de datos de mínimo privilegio y llevar el clasificador y los embeddings a modelos locales si los documentos pasaran a ser confidenciales.
-
-[COMPLETAR: confirmar o ajustar la autoevaluación de la tabla]
 
