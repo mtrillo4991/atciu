@@ -122,7 +122,13 @@ def revisiones_pendientes(usuario):
             st.text(tarea["entrada"].get("consulta", ""))
             if informe.get("interfaz"):
                 st.text(informe["interfaz"])
-            st.text(informe.get("respuesta") or "")
+            citas = informe.get("citas") or []
+            st.markdown(numerar_citas(informe.get("respuesta") or "", citas))
+            fuentes = {f["id"]: f for f in tarea.get("fuentes_citadas") or []}
+            if lineas := [f"\\[{n}\\] {markdown_seguro(f['fuente_id'])} — {markdown_seguro(f['titulo'])}"
+                          + (f" · {markdown_seguro(f['seccion'])}" if f.get("seccion") else "")
+                          for n, cid in enumerate(citas, 1) if (f := fuentes.get(cid))]:
+                st.caption("  \n".join(lineas))
             for aviso in informe.get("advertencias", []):
                 st.text(aviso)
             render_chequeos(tarea["chequeos"], informe.get("resultado_compat"))
@@ -149,16 +155,22 @@ def revisiones_pendientes(usuario):
                     st.rerun()
 
 
-def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
-    ev_por_id = {e.chunk_id: e for e in item["evidencias"]}
-    orden = {cid: i + 1 for i, cid in enumerate(item["citas"])}
+def numerar_citas(respuesta: str, citas: list[int]) -> str:
+    """Escapa la salida del LLM (sin imágenes ni enlaces) y después cambia [c:ID] por [1], [2]… según el orden
+    de las citas verificadas. Una cita que no está en la lista se elimina. Se usa en el chat y en la bandeja."""
+    orden = {cid: i + 1 for i, cid in enumerate(citas)}
 
     def reemplazar(m):
         cid = int(m.group(1))
         return f" **\\[{orden[cid]}\\]**" if cid in orden else ""
 
-    # Primero se escapa la salida del LLM (sin imágenes ni enlaces) y después se insertan las citas.
-    texto = re.sub(r"\s*\\\[c:(\d+)\\\]", reemplazar, markdown_seguro(item["respuesta"]))
+    return re.sub(r"\s*\\\[c:(\d+)\\\]", reemplazar, markdown_seguro(respuesta))
+
+
+def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
+    ev_por_id = {e.chunk_id: e for e in item["evidencias"]}
+    orden = {cid: i + 1 for i, cid in enumerate(item["citas"])}
+    texto = numerar_citas(item["respuesta"], item["citas"])
     estado = estado_actual or item["estado"]
     if estado == "failed":
         st.warning(texto)

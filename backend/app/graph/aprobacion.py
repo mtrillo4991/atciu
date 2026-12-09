@@ -64,7 +64,16 @@ def pendientes(revisor) -> list[dict]:
                                    coalesce((select jsonb_agg(jsonb_build_object(
                                        'regla', ch.regla, 'parametros', ch.parametros,
                                        'resultado', ch.resultado, 'faltantes', ch.faltantes) order by ch.id)
-                                       from chequeos_compatibilidad ch where ch.tarea_id = t.id), '[]') as chequeos
+                                       from chequeos_compatibilidad ch where ch.tarea_id = t.id), '[]') as chequeos,
+                                   -- Fuente de cada fragmento citado, para numerar las citas igual que en el chat.
+                                   coalesce((select jsonb_agg(jsonb_build_object(
+                                       'id', dc.id, 'fuente_id', d.fuente_id, 'titulo', d.titulo, 'seccion', dc.seccion))
+                                       from documento_chunks dc
+                                       join documento_versiones v on v.id = dc.version_id
+                                       join documentos d on d.id = v.documento_id
+                                       where jsonb_typeof(t.resultado -> 'citas') = 'array'
+                                         and dc.id in (select (jsonb_array_elements_text(t.resultado -> 'citas'))::bigint)),
+                                       '[]') as fuentes_citadas
                             from tareas t where t.tipo = 'integracion' and t.estado = 'pending_review'
                             order by t.creado_en, t.id""").fetchall()
 
