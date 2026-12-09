@@ -4,7 +4,7 @@
 
 ## 1. Qué es ATCIU y qué podés esperar
 
-ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y te responde usando solo documentación aprobada (manuales y fichas oficiales, más algunos datos de prueba marcados como *ficticio*). Cada dato de la respuesta trae una cita, como la bibliografía de un trabajo, para que puedas ver de dónde salió.
+ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y te responde usando solo documentación aprobada (guías y fichas oficiales de Unitree y de los fabricantes de componentes). Cada dato de la respuesta trae una cita, como la bibliografía de un trabajo, para que puedas ver de dónde salió.
 
 | ATCIU sí... | ATCIU no... |
 |---|---|
@@ -18,7 +18,6 @@ ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y t
 - **Fuentes citadas / [1] [2]** — el documento del que sale cada dato.
 - **Datos insuficientes** — falta información para afirmar algo; el sistema no completa con suposiciones.
 - **Pendiente de revisión** — el informe existe, pero todavía no lo aprobó ingeniería.
-- **Ficticio** — dato sintético para el trabajo académico.
 - **⚠️ Fuente secundaria** — el dato viene de un integrador, no de Unitree. Este aviso lo pone el sistema según la ficha de la fuente, no la IA.
 - **📖 Términos técnicos** — si tu rol es Comercial, debajo de la respuesta aparece una explicación corta de la jerga que usó (por ejemplo VIH, RS485, mAh).
 

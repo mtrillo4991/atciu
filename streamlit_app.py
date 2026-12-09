@@ -65,8 +65,8 @@ def login() -> None:
             st.rerun()
         time.sleep(1)
         st.error(MENSAJE_LOGIN)
-    st.info("Acceso solo para usuarios autorizados. Esta versión usa documentación pública de Unitree y datos "
-            "ficticios marcados como tales; no contiene información confidencial.")
+    st.info("Acceso solo para usuarios autorizados. Esta versión usa documentación pública oficial de Unitree y "
+            "de fabricantes de componentes; no contiene información confidencial.")
 
 
 # ---------------------------------------------------------------- render de respuestas
@@ -323,7 +323,6 @@ def app() -> None:
         st.divider()
         st.caption("ATCIU responde con documentación aprobada y cita cada dato. No aprueba conexiones de "
                    "hardware ni responde precios.")
-        st.caption("Datos marcados como *ficticio* son sintéticos (trabajo académico).")
 
     if pagina == "Revisiones pendientes":
         revisiones_pendientes(usuario)

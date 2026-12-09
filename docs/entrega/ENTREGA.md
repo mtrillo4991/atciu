@@ -9,7 +9,7 @@
 | Nombre del proyecto | ATCIU — Asistente técnico-comercial y de integración Unitree |
 | Participante y roles | **Martín Trillo** (trabajo individual): negocio y dominio, backend, datos, UX/UI, IA y despliegue, en co-work con Claude Code (agente principal) y Codex (secundario) |
 | Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico |
-| Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina); caso académico con datos públicos y sintéticos |
+| Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina); caso académico con documentación pública oficial |
 
 ### Tabla de acceso directo
 

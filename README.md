@@ -3,7 +3,7 @@
 Plataforma interna (caso académico) para el Área de Robótica de Cygnus Electronics: consultas técnico-comerciales con RAG y citas verificables, y evaluación preliminar de integraciones de hardware con reglas determinísticas y aprobación humana.
 
 > Trabajo de fin de ciclo — UTN FRBA, Inteligencia Artificial para Programadores, Entrega 2 (Nivel 2: Co-Work).
-> Este repositorio usa **solo documentación pública y datos sintéticos (mocks)**: no contiene información confidencial de Cygnus Electronics.
+> Este repositorio usa **solo documentación pública oficial (Unitree y fabricantes de componentes)**: no contiene información confidencial de Cygnus Electronics.
 
 | Recurso | Enlace |
 |---|---|
@@ -27,7 +27,7 @@ streamlit_app.py  Entrada de la app, chat, login y revisión de informes
 backend/app/      Grafo LangGraph, reglas eléctricas, RAG, seguridad, DB y observabilidad
 backend/tests/    Pruebas offline y pruebas de integración con DB en un directorio aparte
 scripts/          Migraciones, ingesta, gestión de usuarios y benchmark de IA local
-data/seed/docs/   Documentos sintéticos de ejemplo
+data/seed/docs/   Guías sintéticas retiradas el 8/12/2026 (seed 009), se conservan por trazabilidad
 docs/             Plan, arquitectura, ADR, evidencia, UX, seguridad e IA local
 .github/workflows/  CI con pruebas offline y detección de secretos
 ```

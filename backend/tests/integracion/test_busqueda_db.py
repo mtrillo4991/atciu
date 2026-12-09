@@ -9,6 +9,9 @@ if not os.getenv("DATABASE_URL"):
 if not os.getenv("DATABASE_URL"):
     pytest.skip("sin DATABASE_URL", allow_module_level=True)
 
+import secrets  # noqa: E402
+from contextlib import contextmanager  # noqa: E402
+
 from app.db.conexion import conectar  # noqa: E402
 from app.rag.busqueda import buscar  # noqa: E402
 
@@ -21,44 +24,51 @@ def _embedding_de(fuente_id: str) -> list[float]:
     return [float(x) for x in v["e"].strip("[]").split(",")]
 
 
-@pytest.mark.parametrize("fuente", ["S02", "S01", "M01", "F04"])
+@contextmanager
+def _documento_temporal(chunks: list[tuple[str, str]]):
+    """Documento vigente creado solo para la prueba. Desde el 8/12/2026 el corpus no tiene datos
+    internos (se retiraron S01 y S02), así que el control por nivel se prueba con datos temporales."""
+    with conectar() as c:
+        doc = c.execute("""insert into documentos (fuente_id, titulo, tipo, origen, nivel_acceso)
+                           values (%s, 'prueba temporal', 'interno', 'sintetico', 'interno_tecnico')
+                           returning id""", (f"ZZ{secrets.token_hex(4)}",)).fetchone()["id"]
+        vid = c.execute("""insert into documento_versiones (documento_id, etiqueta, sha256, aprobado, vigente)
+                           values (%s, 'test', md5(random()::text), true, true) returning id""", (doc,)).fetchone()["id"]
+        for i, (contenido, nivel) in enumerate(chunks):
+            c.execute("""insert into documento_chunks (version_id, orden, contenido, nivel_acceso)
+                         values (%s, %s, %s, %s)""", (vid, i, contenido, nivel))
+    try:
+        yield doc
+    finally:
+        with conectar() as c:
+            c.execute("delete from documento_chunks where version_id = %s", (vid,))
+            c.execute("delete from documento_versiones where id = %s", (vid,))
+            c.execute("delete from documentos where id = %s", (doc,))
+
+
+PERMITIDOS = {"comercial": {"publico", "interno_comercial"},
+              "ingenieria": {"publico", "interno_comercial", "interno_tecnico"},
+              "admin": {"publico"}}
+
+
+@pytest.mark.parametrize("fuente", ["M01", "M04", "F02", "G15"])
 @pytest.mark.parametrize("rol", ["comercial", "ingenieria", "admin"])
 def test_nunca_devuelve_niveles_no_permitidos(rol, fuente):
-    permitidos = {"comercial": {"publico", "interno_comercial"},
-                  "ingenieria": {"publico", "interno_comercial", "interno_tecnico"},
-                  "admin": {"publico"}}[rol]
     ev, tokens = buscar("costo margen corriente 24V Go2 X", rol, k=30, embedding=_embedding_de(fuente))
     assert tokens == 0
     assert ev, "debería haber resultados públicos"
-    assert {e.nivel_acceso for e in ev} <= permitidos
+    assert {e.nivel_acceso for e in ev} <= PERMITIDOS[rol]
 
 
-def test_ingenieria_recupera_la_ficha_tecnica_interna():
-    ev, _ = buscar("Salida 24 V RS485 B2", "ingenieria", k=10, embedding=_embedding_de("S02"))
-    assert any(e.fuente_id == "S02" for e in ev)
-
-
-def test_nivel_restringido_inaccesible_para_todos():
-    """Un fragmento 'restringido' (vigente) no debe aparecer para ningún rol del MVP."""
-    marca = "zzqxrestringidoprueba"
-    with conectar() as c:
-        doc = c.execute("select id from documentos where fuente_id = 'S02'").fetchone()["id"]
-        vid = c.execute("""insert into documento_versiones (documento_id, etiqueta, sha256, aprobado, vigente)
-                           values (%s, 'test', md5(random()::text), true, false) returning id""", (doc,)).fetchone()["id"]
-        c.execute("""insert into documento_chunks (version_id, orden, contenido, nivel_acceso)
-                     values (%s, 0, %s, 'restringido')""", (vid, f"dato confidencial {marca}"))
-        # Se lo marca vigente solo durante la prueba, sin tocar la versión real de S02.
-        c.execute("update documento_versiones set vigente = false where documento_id = %s and vigente", (doc,))
-        c.execute("update documento_versiones set vigente = true where id = %s", (vid,))
-    try:
-        for rol in ("comercial", "ingenieria", "admin"):
-            ev, _ = buscar(marca, rol, k=5, usar_embeddings=False)
-            assert ev == []
-    finally:
-        with conectar() as c:
-            c.execute("delete from documento_versiones where id = %s", (vid,))
-            c.execute("""update documento_versiones set vigente = true where id = (
-                         select max(id) from documento_versiones where documento_id = %s and aprobado)""", (doc,))
+def test_cada_rol_ve_solo_sus_niveles_internos():
+    marca = "zzqxnivelesinternos"
+    niveles = ("interno_comercial", "interno_tecnico", "restringido")
+    with _documento_temporal([(f"dato {nivel} {marca}", nivel) for nivel in niveles]):
+        for rol, permitidos in PERMITIDOS.items():
+            ev, _ = buscar(marca, rol, k=10, usar_embeddings=False)
+            vistos = {e.nivel_acceso for e in ev}
+            assert vistos == permitidos & set(niveles)
+            assert "restringido" not in vistos
 
 
 def test_no_quedan_precios_vigentes():
@@ -81,7 +91,9 @@ def test_version_no_aprobada_es_invisible():
     """Una versión cargada sin aprobación (no vigente) no debe aparecer en la búsqueda."""
     marca = "zzqxversionnoaprobada"
     with conectar() as c:
-        doc = c.execute("select id from documentos where fuente_id = 'S01'").fetchone()["id"]
+        doc = c.execute("""insert into documentos (fuente_id, titulo, tipo, origen, nivel_acceso)
+                           values (%s, 'prueba temporal', 'interno', 'sintetico', 'publico')
+                           returning id""", (f"ZZ{secrets.token_hex(4)}",)).fetchone()["id"]
         vid = c.execute("""insert into documento_versiones (documento_id, etiqueta, sha256, aprobado, vigente)
                            values (%s, 'test', md5(random()::text), false, false) returning id""", (doc,)).fetchone()["id"]
         c.execute("""insert into documento_chunks (version_id, orden, contenido, nivel_acceso)
@@ -91,4 +103,6 @@ def test_version_no_aprobada_es_invisible():
         assert ev == []
     finally:
         with conectar() as c:
+            c.execute("delete from documento_chunks where version_id = %s", (vid,))
             c.execute("delete from documento_versiones where id = %s", (vid,))
+            c.execute("delete from documentos where id = %s", (doc,))

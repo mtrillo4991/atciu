@@ -41,7 +41,7 @@ Si sobra tiempo: mostrar el historial de commits y una fila de [REGISTRO.md](../
 | ¿Se puede usar IA local? | Sí para el clasificador (qwen2.5:3b: 37/40 rutas, sin costo de API), con respaldo automático a la nube. Es ≈ 6 veces más lento en CPU; la redacción con citas sigue en la nube | [IA local](../ia-local/analisis.md) |
 | ¿Cómo trabajaron con la IA? | Claude Code como agente principal (pruebas, integración, decisiones técnicas) y Codex orquestado por Claude como implementador y revisor, en ramas separadas. Yo decidí alcance, seguridad y despliegue, y validé el dominio | [Sección 6](../cowork/seccion6_herramientas.md) |
 | ¿Qué error grave tuvo que corregir el humano? | Los precios que aparecían en fuentes citadas en producción (bug silencioso); el modelo de alimentación del B2 (los puertos de 24 V comparten 10 A); los LEDs inexistentes | [REGISTRO](../cowork/REGISTRO.md) |
-| ¿Los datos son reales? | Documentación pública oficial de Unitree (web, guías de desarrollo y GitHub) y fichas de fabricantes de componentes, más datos sintéticos marcados como ficticios. Weston Robot se retiró el 8/12 por ser fuente secundaria. Nada confidencial de Cygnus | [README](../../README.md) |
+| ¿Los datos son reales? | Documentación pública oficial de Unitree (web, guías de desarrollo y GitHub) y fichas de fabricantes de componentes. El 8/12 se retiraron Weston Robot (fuente secundaria) y las guías sintéticas. Nada confidencial de Cygnus | [README](../../README.md) |
 | ¿Qué harían con más tiempo? | Medir la calidad de redacción con un set etiquetado, mejorar el orden del RAG (RRF ponderado), rol de base de datos de mínimo privilegio, FastAPI si hubiera más clientes además de la web | [Checklist](CHECKLIST.md) |
 
 ## Plan B

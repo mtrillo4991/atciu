@@ -41,8 +41,8 @@ CAMPOS_CARGA = {
 }
 
 
-FUENTES_ROBOT = {"F01", "F02", "F03", "F04", "F05", "F06", "F07",
-                 "M01", "M02", "S01", "S02", *VARIANTES_GUIAS_MODELO, *ARCHIVOS_GITHUB}
+FUENTES_ROBOT = {"F01", "F02", "F03", "F06", "F07",
+                 "M01", "M02", *VARIANTES_GUIAS_MODELO, *ARCHIVOS_GITHUB}
 PATRONES_CODIGO = {"G1": r"G1(?!\+)", "G1-PLUS": r"(?:G1-PLUS|G1\+)"}
 CANTIDADES = dict(zip("un una uno dos tres cuatro cinco seis siete ocho nueve diez".split(),
                       (1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))

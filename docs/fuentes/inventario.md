@@ -149,3 +149,7 @@ Se decidió usar solo fuentes oficiales. F04 y F05 dejaron de estar vigentes con
 
 **Queda sin cobertura oficial cargada:** los modos de conexión de la app del Go2 (AP, STA-L, STA-T) y el estado de la interfaz de parada de emergencia del B2. ATCIU responde que el dato no está en la documentación disponible.
 
+### Retiro de las guías sintéticas (S01/S02, 8/12/2026)
+
+Se decidió usar solo documentación oficial. S01 (guía comercial, nivel interno comercial) y S02 (ficha de integración del B2, nivel interno técnico) dejaron de estar vigentes con `backend/app/db/seed/009_retira_guias_sinteticas.sql` (reversible). Eran los únicos datos internos del corpus: el filtro por nivel de acceso en SQL se mantiene y se prueba con datos internos temporales en `backend/tests/integracion/test_busqueda_db.py` (se crean y se borran en cada prueba). Se conservan las fichas oficiales de componentes (F08–F11), que usa el motor de integración.
+

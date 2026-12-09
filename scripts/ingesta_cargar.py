@@ -2,7 +2,7 @@
 
 Uso:
   .venv/bin/python scripts/ingesta_cargar.py --previsualizar          # sin DB ni OpenAI
-  .venv/bin/python scripts/ingesta_cargar.py --aprobar-como ingenieria_demo [F01 S02 ...]
+  .venv/bin/python scripts/ingesta_cargar.py --aprobar-como ingenieria_demo [F01 M03 ...]
 
 Reglas (Entrega 1, ciclo de publicación):
 - Cada carga crea una versión identificada por el sha256 del texto extraído.
@@ -29,7 +29,7 @@ from app.rag.extraccion import extraer  # noqa: E402
 from app.rag.fuentes import FUENTES  # noqa: E402
 from app.security.rbac import puede_aprobar  # noqa: E402
 
-SINTETICOS = {"S01", "S02"}
+SINTETICOS: set[str] = set()  # S01 y S02 se retiraron el 8/12/2026 (seed 009)
 
 
 def leer_fuente(fid: str) -> tuple[bytes, str]:
