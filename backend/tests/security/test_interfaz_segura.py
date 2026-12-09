@@ -11,7 +11,7 @@ from app.security.autenticacion import MENSAJE_LOGIN, MENSAJE_SESION, SesionRevo
 
 @pytest.mark.parametrize("respuesta, citas, esperado", [
     pytest.param("Dato [c:162] y otro [c:606].", [606, 162],
-                 r"Dato **\[2\]** y otro **\[1\]**.", id="orden-de-citas"),
+                 r"Dato **\[1\]** y otro **\[2\]**.", id="orden-de-citas"),
     pytest.param("Dato [c:999] y otro [c:606].", [606],
                  r"Dato y otro **\[1\]**.", id="id-desconocido"),
     pytest.param("**Dato** (nominal)\n- detalle", [],
@@ -22,6 +22,41 @@ from app.security.autenticacion import MENSAJE_LOGIN, MENSAJE_SESION, SesionRevo
 ])
 def test_numerar_citas(respuesta, citas, esperado):
     assert streamlit_app.numerar_citas(respuesta, citas) == esperado
+
+
+@pytest.mark.parametrize("respuesta, citas, esperado", [
+    pytest.param("[c:162] [c:606]", [606, 162], [162, 606], id="primera-aparicion"),
+    pytest.param("[c:162] [c:606] [c:162]", [606, 162, 162], [162, 606], id="repetidos"),
+    pytest.param("[c:162]", [606, 162, 7, 606], [162, 606, 7], id="ausentes-del-texto"),
+    pytest.param("[c:999] [c:162]", [162], [162], id="id-desconocido"),
+])
+def test_orden_citas(respuesta, citas, esperado):
+    assert streamlit_app.orden_citas(respuesta, citas) == esperado
+
+
+def test_render_respuesta_alinea_numeros_del_texto_y_las_fuentes(monkeypatch):
+    st = Mock()
+    st.expander.return_value = nullcontext()
+    monkeypatch.setattr(streamlit_app, "st", st)
+    evidencias = [
+        SimpleNamespace(chunk_id=cid, fuente_id=f"F{cid}", titulo=titulo, seccion="Montaje",
+                        es_secundaria=False, origen="publico", nivel_acceso="publico",
+                        url=None, contenido="Ficha técnica")
+        for cid, titulo in [(606, "Manual"), (162, "Ficha"), (7, "Anexo")]
+    ]
+    streamlit_app.render_respuesta({
+        "respuesta": "Dato [c:162], otro [c:606] y otra vez [c:162].",
+        "advertencias": [], "citas": [606, 7, 162], "evidencias": evidencias, "estado": "completed",
+        "meta": {"intencion": "técnica", "ms": 1, "tokens": 2, "costo": 0, "request_id": "prueba"},
+    })
+
+    st.expander.assert_called_once_with("Fuentes citadas (3)", expanded=False)
+    assert [llamada.args[0] for llamada in st.markdown.call_args_list] == [
+        r"Dato **\[1\]**, otro **\[2\]** y otra vez **\[1\]**.",
+        "**[1] F162** — Ficha · Montaje",
+        "**[2] F606** — Manual · Montaje",
+        "**[3] F7** — Anexo · Montaje",
+    ]
 
 
 @pytest.mark.parametrize("estado", ["completed", "needs_evidence", "failed"])
@@ -122,12 +157,12 @@ def test_acceso_al_panel_desde_radio(monkeypatch, rol, opciones):
     pytest.param([
         {"id": 162, "fuente_id": "F162", "titulo": "Ficha", "seccion": "Alimentación"},
         {"id": 606, "fuente_id": "F606", "titulo": "Manual", "seccion": "Montaje"},
-    ], ["\\[1\\] F606 — Manual · Montaje  \n\\[2\\] F162 — Ficha · Alimentación"], id="orden-de-citas"),
+    ], ["\\[1\\] F162 — Ficha · Alimentación  \n\\[2\\] F606 — Manual · Montaje"], id="orden-de-citas"),
     pytest.param([], [], id="sin-fuentes"),
     pytest.param([
         {"id": 606, "fuente_id": "F606", "titulo": "![x](http://evil.invalid/a.png)",
          "seccion": "[clic](http://evil.invalid/)"},
-    ], [r"\[1\] F606 — \!\[x\]\(http://evil.invalid/a.png\) · \[clic\]\(http://evil.invalid/\)"],
+    ], [r"\[2\] F606 — \!\[x\]\(http://evil.invalid/a.png\) · \[clic\]\(http://evil.invalid/\)"],
         id="escape-de-titulo-y-seccion"),
 ])
 def test_revisiones_pendientes_muestra_citas_y_fuentes(monkeypatch, fuentes_citadas, captions_esperados):
@@ -147,7 +182,7 @@ def test_revisiones_pendientes_muestra_citas_y_fuentes(monkeypatch, fuentes_cita
     assert not app.exception
     assert app.title[0].value == "Revisiones pendientes"
     informe = next(expansor for expansor in app.expander if expansor.label == "42 · versión 1")
-    assert [elemento.value for elemento in informe.get("markdown")] == [r"Dato **\[2\]** y otro **\[1\]**."]
+    assert [elemento.value for elemento in informe.get("markdown")] == [r"Dato **\[1\]** y otro **\[2\]**."]
     assert [elemento.value for elemento in informe.get("caption")] == captions_esperados
 
 
