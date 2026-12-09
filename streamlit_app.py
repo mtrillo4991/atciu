@@ -123,11 +123,12 @@ def revisiones_pendientes(usuario):
             if informe.get("interfaz"):
                 st.text(informe["interfaz"])
             citas = informe.get("citas") or []
-            st.markdown(numerar_citas(informe.get("respuesta") or "", citas))
+            respuesta = informe.get("respuesta") or ""
+            st.markdown(numerar_citas(respuesta, citas))
             fuentes = {f["id"]: f for f in tarea.get("fuentes_citadas") or []}
             if lineas := [f"\\[{n}\\] {markdown_seguro(f['fuente_id'])} — {markdown_seguro(f['titulo'])}"
                           + (f" · {markdown_seguro(f['seccion'])}" if f.get("seccion") else "")
-                          for n, cid in enumerate(citas, 1) if (f := fuentes.get(cid))]:
+                          for n, cid in enumerate(orden_citas(respuesta, citas), 1) if (f := fuentes.get(cid))]:
                 st.caption("  \n".join(lineas))
             for aviso in informe.get("advertencias", []):
                 st.text(re.sub(r"\s*\[c:\d+\]", "", aviso))  # igual que en el chat: sin marcadores de cita
@@ -155,10 +156,21 @@ def revisiones_pendientes(usuario):
                     st.rerun()
 
 
+def orden_citas(respuesta: str, citas: list[int]) -> list[int]:
+    """Ordena las citas verificadas por primera aparición y deja las ausentes al final."""
+    pendientes = dict.fromkeys(citas)
+    orden = []
+    for marcador in re.finditer(r"\[c:(\d+)\]", respuesta):
+        cid = int(marcador.group(1))
+        if cid in pendientes:
+            orden.append(cid)
+            del pendientes[cid]
+    return orden + list(pendientes)
+
+
 def numerar_citas(respuesta: str, citas: list[int]) -> str:
-    """Escapa la salida del LLM (sin imágenes ni enlaces) y después cambia [c:ID] por [1], [2]… según el orden
-    de las citas verificadas. Una cita que no está en la lista se elimina. Se usa en el chat y en la bandeja."""
-    orden = {cid: i + 1 for i, cid in enumerate(citas)}
+    """Escapa la respuesta y sustituye los marcadores por números en orden de aparición."""
+    orden = {cid: n for n, cid in enumerate(orden_citas(respuesta, citas), 1)}
 
     def reemplazar(m):
         cid = int(m.group(1))
@@ -169,7 +181,7 @@ def numerar_citas(respuesta: str, citas: list[int]) -> str:
 
 def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
     ev_por_id = {e.chunk_id: e for e in item["evidencias"]}
-    orden = {cid: i + 1 for i, cid in enumerate(item["citas"])}
+    orden = {cid: n for n, cid in enumerate(orden_citas(item["respuesta"], item["citas"]), 1)}
     texto = numerar_citas(item["respuesta"], item["citas"])
     estado = estado_actual or item["estado"]
     if estado == "failed":
@@ -196,9 +208,9 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
     if item["citas"] and st.session_state.get("usuario", {}).get("rol") == "comercial":
         if terminos := glosario(item["respuesta"]):
             st.caption(":material/menu_book: **Términos técnicos:** " + " · ".join(f"**{t}**: {d}" for t, d in terminos))
-    if item["citas"]:
-        with st.expander(f"Fuentes citadas ({len(item['citas'])})", expanded=False):
-            for cid in item["citas"]:
+    if orden:
+        with st.expander(f"Fuentes citadas ({len(orden)})", expanded=False):
+            for cid, numero in orden.items():
                 e = ev_por_id.get(cid)
                 if not e:
                     continue
@@ -211,7 +223,7 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
                     marcas.append("interno")
                 sufijo = f" · _{', '.join(marcas)}_" if marcas else ""
                 enlace = f" · [abrir]({e.url})" if e.url else ""
-                st.markdown(f"**[{orden[cid]}] {e.fuente_id}** — {e.titulo} · {e.seccion or ''}{sufijo}{enlace}")
+                st.markdown(f"**[{numero}] {e.fuente_id}** — {e.titulo} · {e.seccion or ''}{sufijo}{enlace}")
                 encabezado, separador, resto = e.contenido.partition("\n")
                 fragmento = resto if separador and encabezado.startswith(f"[{e.fuente_id} · ") else e.contenido
                 if fragmento := limpiar_fragmento(fragmento)[:700]:
