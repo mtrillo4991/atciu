@@ -19,7 +19,7 @@ import re
 import secrets
 import time
 import unicodedata
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, TypedDict, get_args
 
 import httpx
 from langgraph.graph import END, START, StateGraph
@@ -40,8 +40,12 @@ from app.security.guard import validar_cuota, validar_texto
 from app.security.privacidad import enmascarar_datos_personales
 from app.security.salida_compatibilidad import afirma_aptitud
 
-CODIGOS_VARIANTE = ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
-Codigo = Literal["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU"]
+Codigo = Literal[
+    "GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU", "B2", "G1", "G1-EDU",
+    "GO2-W", "G1-PLUS", "G1-D", "H2", "H2-D", "R1", "R1-A", "R1-A-D",
+    "A2", "AS2", "Z1", "D2", "R1-7A", "DEX3-1", "DEX5-1",
+]
+CODIGOS_VARIANTE = list(get_args(Codigo))
 Intencion = Literal["comercial_tecnica", "tecnica", "desarrollo", "integracion", "precio", "fuera_de_alcance"]
 MAX_INTENTOS_REDACCION = 2
 SENALES_PRECIO = re.compile(

@@ -7,18 +7,56 @@ from app.rag.extraccion import Bloque
 MAX_CHARS = 1200
 SOLAPAMIENTO_LINEAS = 1
 
-# Patrones de variantes. El orden importa: "G1 EDU" antes que "G1".
+# Las variantes específicas preceden a los modelos base, que excluyen sufijos.
 PATRONES_VARIANTE = [
+    ("GO2-W", r"\bGo2-W\b"),
     ("GO2-AIR", r"\bGo2\s*AIR\b"),
     ("GO2-PRO", r"\bGo2\s*PRO\b"),
     ("GO2-X", r"\bGo2\s*X\b"),
     ("GO2-EDU", r"\bGo2\s*EDU\b"),
     ("B2", r"\bB2\b"),
-    ("G1-EDU", r"\bG1\s*EDU\b"),
-    ("G1", r"\bG1\b(?!\s*EDU)"),
+    ("G1-EDU", r"\bG1[\s-]*EDU\b"),
+    ("G1-D", r"\bG1-D\b(?!-\w)"),
+    ("G1-PLUS", r"\bG1(?:\+(?!\w)|-PLUS\b)"),
+    ("G1", r"\bG1\b(?![-+]|\s*EDU\b)"),
+    ("H2-D", r"\bH2-D\b"),
+    ("H2", r"\bH2\b(?!-\w)"),
+    ("R1-A-D", r"\bR1-A-D\b"),
+    ("R1-A", r"\bR1-A\b(?!-\w)"),
+    ("R1-7A", r"\bR1-7A\b"),
+    ("R1", r"\bR1\b(?!-\w)"),
+    ("A2", r"\bA2\b(?!-\w)"),
+    ("AS2", r"\bAs2\b"),
+    ("Z1", r"\bZ1\b"),
+    ("D2", r"\b(?:D2\s+(?:robotic\s+)?arm|Unitree\s+D2)\b"),
+    ("DEX3-1", r"\bDex3-1\b"),
+    ("DEX5-1", r"\bDex5-1\b"),
 ]
+
+VARIANTES_GUIAS_MODELO = {
+    "M03": ["B2"],
+    "M04": ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU"],
+    "M05": ["GO2-W"],
+    "M06": ["G1", "G1-EDU"],
+    "M07": ["G1-PLUS"],
+    "M08": ["G1-D"],
+    "M09": ["H2"],
+    "M10": ["H2-D"],
+    "M11": ["R1"],
+    "M12": ["R1-A"],
+    "M13": ["R1-A-D"],
+    "M14": ["A2"],
+    "M15": ["AS2"],
+    "M16": ["Z1"],
+    "M17": ["D2"],
+    "M18": ["R1-7A"],
+    "M19": ["DEX3-1"],
+    "M20": ["DEX5-1"],
+}
+
 # Si el texto no menciona variantes, se usan las del documento.
 VARIANTES_POR_FUENTE = {
+    **VARIANTES_GUIAS_MODELO,
     "F01": ["GO2-AIR", "GO2-PRO", "GO2-X", "GO2-EDU"],
     "F02": ["B2"], "F04": ["B2"], "S02": ["B2"], "M01": ["B2"], "M02": ["B2"],
     "F03": ["G1", "G1-EDU"],
@@ -40,7 +78,10 @@ class Chunk:
 
 def detectar_variantes(texto: str, fuente_id: str) -> list[str]:
     encontradas = [cod for cod, pat in PATRONES_VARIANTE if re.search(pat, texto, re.IGNORECASE)]
-    return encontradas or VARIANTES_POR_FUENTE.get(fuente_id, [])
+    por_fuente = VARIANTES_POR_FUENTE.get(fuente_id, [])
+    if fuente_id in VARIANTES_GUIAS_MODELO:
+        encontradas = [codigo for codigo in encontradas if codigo in por_fuente]
+    return encontradas or por_fuente
 
 
 def _partir(texto: str) -> list[str]:
