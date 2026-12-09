@@ -88,6 +88,8 @@ Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimiz
 
 ### 3.1 Capturas de pantalla del frontend
 
+Tomadas el 9/12/2026 con Playwright sobre la app publicada (atciu-cygnus.streamlit.app) con los usuarios demo, después del último despliegue.
+
 | Evidencia exigida | Captura de producción |
 |---|---|
 | Pantalla principal / Login | ![Login](../evidencia/capturas/00_login.png) |
