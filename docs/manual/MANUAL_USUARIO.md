@@ -18,8 +18,8 @@ ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y t
 - **Fuentes citadas / [1] [2]** — el documento del que sale cada dato.
 - **Datos insuficientes** — falta información para afirmar algo; el sistema no completa con suposiciones.
 - **Pendiente de revisión** — el informe existe, pero todavía no lo aprobó ingeniería.
-- **⚠️ Fuente secundaria** — el dato viene de un integrador, no de Unitree. Este aviso lo pone el sistema según la ficha de la fuente, no la IA.
-- **📖 Términos técnicos** — si tu rol es Comercial, debajo de la respuesta aparece una explicación corta de la jerga que usó (por ejemplo VIH, RS485, mAh).
+- **Fuente secundaria** (ícono de advertencia) — el dato viene de un integrador, no de Unitree. Este aviso lo pone el sistema según la ficha de la fuente, no la IA.
+- **Términos técnicos** (ícono de libro) — si tu rol es Comercial, debajo de cada respuesta técnica aparece una explicación corta de la jerga que usó (por ejemplo VIH, RS485, mAh).
 
 ### 1.1 Qué puede hacer cada rol
 
@@ -45,7 +45,7 @@ Los permisos se controlan en el código y en la base de datos, no por instruccio
 ### 2.2 La pantalla principal
 
 - **Centro:** el chat. Abajo está el campo para escribir (hasta 1000 caracteres).
-- **Ejemplos de consulta:** con la conversación vacía aparecen preguntas de ejemplo; tocá una para probarla.
+- **Tema claro u oscuro:** en el menú **⋮** (arriba a la derecha) → **Settings** elegí *Light*, *Dark* o *Use system setting*.
 - **Barra lateral:** tu nombre y rol, **Nueva conversación** (borra la pantalla y empieza de cero), **Cerrar sesión** y, según tu rol, las secciones extra.
 
 ## 3. Hacer una consulta

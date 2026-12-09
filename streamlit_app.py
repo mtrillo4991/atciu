@@ -33,19 +33,17 @@ ETIQUETAS_PASO = {
     "sin_evidencia": "Informando la falta de evidencia",
     "finalizar": "Registrando la consulta",
 }
+AVATAR_USUARIO = ":material/person:"
+AVATAR_ATCIU = ":material/precision_manufacturing:"
 ROL_LEGIBLE = {"comercial": "Comercial", "ingenieria": "Ingeniería", "admin": "Administración"}
 INTENCION_LEGIBLE = {"comercial_tecnica": "Características de producto", "tecnica": "Especificación técnica",
                      "desarrollo": "Desarrollo / SDK", "integracion": "Integración de hardware",
                      "precio": "Precio (fuera de alcance)", "fuera_de_alcance": "Fuera de alcance"}
-EJEMPLOS = ["¿Qué diferencia hay entre el Go2 PRO y el Go2 EDU en desarrollo?",
-            "¿Cuál es la autonomía y la batería del G1?",
-            "¿Cómo hago caminar al B2 desde Python con el SDK?",
-            "¿Qué corriente da la salida de 24 V del B2 y cuál es su pinout?"]
 
 
 # ---------------------------------------------------------------- login
 def login() -> None:
-    st.title("ATCIU")
+    st.title("ATCIU", icon=":material/precision_manufacturing:")
     st.caption("Asistente técnico-comercial y de integración Unitree · uso interno")
     if mensaje := st.session_state.pop("sesion_revocada", None):
         st.warning(mensaje)
@@ -65,7 +63,7 @@ def login() -> None:
             st.rerun()
         time.sleep(1)
         st.error(MENSAJE_LOGIN)
-    st.info("Acceso solo para usuarios autorizados. Esta versión usa documentación pública oficial de Unitree y "
+    st.caption(":material/lock: Acceso solo para usuarios autorizados. Esta versión usa documentación pública oficial de Unitree y "
             "de fabricantes de componentes; no contiene información confidencial.")
 
 
@@ -86,7 +84,7 @@ def render_chequeos(chequeos, resultado):
                       f"<td>{escape(fila['Resultado'])}</td><td>{detalle or '—'}</td></tr>")
     st.html(
         "<style>.chequeos th,.chequeos td{text-align:left;vertical-align:top;padding:.4rem .5rem;"
-        "border-bottom:1px solid rgba(49,51,63,.15)}</style>"
+        "border-bottom:1px solid rgba(128,128,128,.3)}</style>"
         "<table class='chequeos' style='width:100%;table-layout:fixed;overflow-wrap:anywhere;border-collapse:collapse'>"
         "<thead><tr><th scope='col' style='width:25%'>Chequeo</th>"
         "<th scope='col' style='width:25%'>Resultado</th><th scope='col'>Detalle</th></tr></thead>"
@@ -180,11 +178,12 @@ def render_respuesta(item: dict, estado_actual: str | None = None) -> None:
     else:
         st.markdown(texto)
     for adv in item["advertencias"]:
-        st.caption("⚠️ " + markdown_seguro(re.sub(r"\s*\[c:\d+\]", "", adv)))
+        st.caption(":material/warning: " + markdown_seguro(re.sub(r"\s*\[c:\d+\]", "", adv)))
     # Coincidencia con el mundo real (Nielsen 2): glosario fijo para quien no es de ingeniería.
-    if st.session_state.get("usuario", {}).get("rol") == "comercial":
+    # Solo en respuestas técnicas con citas: en las respuestas fijas (fuera de alcance, precio) no aporta.
+    if item["citas"] and st.session_state.get("usuario", {}).get("rol") == "comercial":
         if terminos := glosario(item["respuesta"]):
-            st.caption("📖 **Términos técnicos:** " + " · ".join(f"**{t}**: {d}" for t, d in terminos))
+            st.caption(":material/menu_book: **Términos técnicos:** " + " · ".join(f"**{t}**: {d}" for t, d in terminos))
     if item["citas"]:
         with st.expander(f"Fuentes citadas ({len(item['citas'])})", expanded=False):
             for cid in item["citas"]:
@@ -224,7 +223,7 @@ def procesar(consulta: str) -> None:
         try:
             for actualizacion in grafo().stream(estado, stream_mode="updates"):
                 for nodo, cambios in actualizacion.items():
-                    st.write("✓ " + ETIQUETAS_PASO.get(nodo, nodo))
+                    st.write(":material/check: " + ETIQUETAS_PASO.get(nodo, nodo))
                     for k, v in (cambios or {}).items():
                         final[k] = final.get(k, []) + v if k in ("uso", "pasos") else v
             status.update(label="Consulta procesada", state="complete", expanded=False)
@@ -314,13 +313,12 @@ def app() -> None:
         if len(secciones) > 1:
             pagina = st.radio("Sección", secciones)
         st.markdown(f"**{usuario['nombre']}**  \nRol: {ROL_LEGIBLE.get(usuario['rol'], usuario['rol'])}")
-        if st.button("Nueva conversación", width="stretch"):
+        if st.button("Nueva conversación", icon=":material/add_comment:", width="stretch"):
             st.session_state.historial = []
             st.rerun()
-        if st.button("Cerrar sesión", width="stretch"):
+        if st.button("Cerrar sesión", icon=":material/logout:", width="stretch"):
             st.session_state.clear()
             st.rerun()
-        st.divider()
         st.caption("ATCIU responde con documentación aprobada y cita cada dato. No aprueba conexiones de "
                    "hardware ni responde precios.")
 
@@ -331,16 +329,8 @@ def app() -> None:
         uso_y_costos(usuario)
         return
 
-    st.title("ATCIU")
+    st.title("ATCIU", icon=":material/precision_manufacturing:")
     st.caption("Consultas técnicas sobre robots Unitree: especificaciones, interfaces, SDK e integraciones.")
-
-    if not st.session_state.historial:
-        st.markdown("**Ejemplos de consulta:**")
-        cols = st.columns(2)
-        for i, ej in enumerate(EJEMPLOS):
-            if cols[i % 2].button(ej, key=f"ej{i}", width="stretch"):
-                st.session_state.pendiente = ej
-                st.rerun()
 
     historial = st.session_state.historial
     ids_integracion = [item["meta"]["request_id"] for item in historial if item.get("resultado_compat")]
@@ -351,9 +341,9 @@ def app() -> None:
         except Exception:  # noqa: BLE001
             st.warning("No se pudo actualizar el estado de las revisiones.")
     for item in historial:
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=AVATAR_USUARIO):
             st.text(item["consulta"])
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATAR_ATCIU):
             if item.get("error"):
                 st.error(item["error"])
             else:
@@ -363,13 +353,12 @@ def app() -> None:
     # y cortaría la consulta en curso sin aviso (Nielsen 5).
     consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS,
                              submit_mode="disable")
-    consulta = consulta or st.session_state.pop("pendiente", None)
     if consulta:
         # Prevención de errores (Nielsen 5): validación local antes de gastar tokens.
         v = validar_texto(consulta)
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=AVATAR_USUARIO):
             st.text(consulta)
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATAR_ATCIU):
             if not v.permitido and v.motivo in ("vacia", "demasiado_larga"):
                 st.warning(v.mensaje_usuario)
                 return
@@ -378,7 +367,7 @@ def app() -> None:
 
 
 if __name__ == "__main__":
-    st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon="🤖", layout="centered")
+    st.set_page_config(page_title="ATCIU · Asistente técnico Unitree", page_icon=":material/precision_manufacturing:", layout="centered")
     if "usuario" not in st.session_state:
         login()
     else:

@@ -1,6 +1,43 @@
+# Tema nativo de Streamlit (sin CSS). Al definir [theme.light] y [theme.dark], cada usuario elige
+# claro, oscuro o el del sistema en el menú ⋮ → Settings.
 [theme]
-base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+codeFontSize = "13px"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+
+[theme.light]
 primaryColor = "#1f4e79"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#1b2330"
+borderColor = "#d6dce5"
+linkColor = "#1f5fa0"
+codeBackgroundColor = "#f4f6f9"
+
+[theme.light.sidebar]
+backgroundColor = "#f4f6f9"
+secondaryBackgroundColor = "#e9edf3"
+
+[theme.dark]
+primaryColor = "#4a8fd4"
+backgroundColor = "#0f1720"
+secondaryBackgroundColor = "#18222e"
+textColor = "#e3e9f0"
+borderColor = "#2a3644"
+linkColor = "#7fb3e8"
+codeBackgroundColor = "#141d28"
+
+[theme.dark.sidebar]
+backgroundColor = "#0b1118"
+secondaryBackgroundColor = "#151e29"
+borderColor = "#2a3644"
 
 [client]
 toolbarMode = "viewer"

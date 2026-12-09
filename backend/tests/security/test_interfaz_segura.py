@@ -28,7 +28,7 @@ def test_render_respuesta_neutraliza_imagenes_y_enlaces_y_conserva_cita(monkeypa
     metodo = st.markdown if estado == "completed" else st.warning
     metodo.assert_any_call(esperado)
     if estado != "failed":
-        st.caption.assert_any_call(f"⚠️ {escapada}")
+        st.caption.assert_any_call(f":material/warning: {escapada}")
         st.markdown.assert_any_call("**[1] F01** — Manual · Montaje · [abrir](https://example.invalid/manual)")
 
 
