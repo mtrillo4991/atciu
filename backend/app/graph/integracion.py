@@ -6,6 +6,7 @@ from typing import Generic, TypeVar
 from pydantic import BaseModel
 
 from app.db.conexion import conectar
+from app.rag.chunking import VARIANTES_GUIAS_MODELO
 from app.rag.fuentes import ARCHIVOS_GITHUB
 from app.rules.compat_engine import Alimentacion, Carga, Dato
 from app.security.rbac import niveles_permitidos
@@ -41,7 +42,8 @@ CAMPOS_CARGA = {
 
 
 FUENTES_ROBOT = {"F01", "F02", "F03", "F04", "F05", "F06", "F07",
-                 "M01", "M02", "S01", "S02", *ARCHIVOS_GITHUB}
+                 "M01", "M02", "S01", "S02", *VARIANTES_GUIAS_MODELO, *ARCHIVOS_GITHUB}
+PATRONES_CODIGO = {"G1": r"G1(?!\+)", "G1-PLUS": r"(?:G1-PLUS|G1\+)"}
 CANTIDADES = dict(zip("un una uno dos tres cuatro cinco seis siete ocho nueve diez".split(),
                       (1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
 CANTIDAD = r"(?<![\w.,])(" + "|".join(CANTIDADES) + r"|[1-9][0-9]{0,2})"
@@ -159,7 +161,8 @@ def resolver_datos(consulta: str, variantes: list[str], parametros: list[dict], 
     """Resuelve una interfaz de alimentación y los componentes visibles para el rol."""
     niveles = list(niveles_permitidos(rol))
     # La variante se identifica en la consulta mediante los códigos admitidos, sin depender de A1.
-    codigos = set(v for v in variantes if re.search(rf"(?<![\w-]){re.escape(v)}(?![\w-])", consulta, re.I))
+    codigos = {v for v in variantes if re.search(
+        rf"(?<![\w-]){PATRONES_CODIGO.get(v, re.escape(v))}(?![\w-])", consulta, re.I)}
     solo_alimentacion = bool(re.search(r"\b(?:solo|sólo) (?:la )?alimentaci[oó]n\b|\bsin conexi[oó]n de datos\b", consulta, re.I))
     fila_interfaz = None
     cargas, catalogo = [], []
