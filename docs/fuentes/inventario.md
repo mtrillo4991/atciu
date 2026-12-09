@@ -124,3 +124,22 @@ Datos de M01 (fuente primaria de Unitree):
 - **Precios retirados:** ATCIU responde consultas técnicas. S01 pasó a ser una guía técnica para el área comercial, sin precios, stock ni plazos, y S03 (costos y márgenes) se eliminó. Las versiones anteriores de S01 se conservan como historial no vigente.
 - **El valor sintético de "3 A por puerto de 12 V" se eliminó** porque contradice la fuente oficial M01.
 - **Fuentes secundarias (F04, F05):** se mantienen como complemento (pinout, advertencia de la E-Stop), marcadas como secundarias.
+
+### Guías de desarrollo por modelo (M03–M20, 8/12/2026)
+
+Páginas "About" de la guía de desarrollo de cada modelo en support.unitree.com, guardadas desde un navegador con la extensión SingleFile (acceso humano normal; el firewall no se eludió). El texto se extrajo sin modificar, quitando el menú lateral y el pie del sitio. Los HTML originales y los textos quedan fuera de git (`data/raw/manual/`). Cada página se etiqueta solo con las variantes de su modelo (`VARIANTES_GUIAS_MODELO` en `backend/app/rag/chunking.py`); el alta está en `backend/app/db/seed/007_modelos_y_guias_unitree.sql`.
+
+| ID | Modelo | Contenido principal |
+|---|---|---|
+| M03 | B2 | Componentes, cámaras, LiDAR, límites de articulaciones, dimensiones, batería BT2-10, interfaces externas. Se omiten Electrical Interfaces y Cable Interface porque ya están en M01 y M02 |
+| M04 | Go2 (AIR/PRO/X/EDU) | Tabla comparativa por variante: desarrollo secundario (AIR y PRO "No", X "Basic support", EDU "Support"), 4G, batería, cargador, arquitectura de hardware |
+| M05 | Go2-W | Comparación de especificaciones y arquitectura de hardware |
+| M06–M08 | G1, G1+, G1-D | Componentes, especificaciones, manos Dex3-1, interfaces |
+| M09–M10 | H2, H2-D | Componentes, grados de libertad, unidades de cómputo, especificaciones |
+| M11–M13 | R1, R1-A, R1-A-D | Componentes y especificaciones |
+| M14–M15 | A2, As2 | Especificaciones, autonomía, batería, interfaces |
+| M16–M18 | Brazos Z1, D2, R1-7A | Especificaciones y seguridad |
+| M19–M20 | Manos Dex3-1, Dex5-1 | Grados de libertad, conexión eléctrica, dimensiones |
+
+Cubren de forma oficial varios temas que antes solo aportaba Weston (F04/F05): salidas de 12 V, batería y cargador, 4G y variantes del Go2 que admiten desarrollo. No cubren los modos de conexión AP/STA del Go2 ni la parada de emergencia del B2, que están en subpáginas no guardadas.
+
