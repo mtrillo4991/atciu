@@ -130,7 +130,7 @@ def revisiones_pendientes(usuario):
                           for n, cid in enumerate(citas, 1) if (f := fuentes.get(cid))]:
                 st.caption("  \n".join(lineas))
             for aviso in informe.get("advertencias", []):
-                st.text(aviso)
+                st.text(re.sub(r"\s*\[c:\d+\]", "", aviso))  # igual que en el chat: sin marcadores de cita
             render_chequeos(tarea["chequeos"], informe.get("resultado_compat"))
             if tarea["solicitante_id"] == usuario["id"]:
                 st.caption("Otro integrante de ingeniería debe revisar este informe.")
