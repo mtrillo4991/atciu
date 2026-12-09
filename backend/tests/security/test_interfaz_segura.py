@@ -9,6 +9,21 @@ import streamlit_app
 from app.security.autenticacion import MENSAJE_LOGIN, MENSAJE_SESION, SesionRevocada
 
 
+@pytest.mark.parametrize("respuesta, citas, esperado", [
+    pytest.param("Dato [c:162] y otro [c:606].", [606, 162],
+                 r"Dato **\[2\]** y otro **\[1\]**.", id="orden-de-citas"),
+    pytest.param("Dato [c:999] y otro [c:606].", [606],
+                 r"Dato y otro **\[1\]**.", id="id-desconocido"),
+    pytest.param("**Dato** (nominal)\n- detalle", [],
+                 r"**Dato** \(nominal\)" "\n- detalle", id="sin-citas"),
+    pytest.param("![x](http://evil.invalid/a.png) [clic](http://evil.invalid/) [c:606]", [606],
+                 r"\!\[x\]\(http://evil.invalid/a.png\) \[clic\]\(http://evil.invalid/\) **\[1\]**",
+                 id="imagen-y-enlace"),
+])
+def test_numerar_citas(respuesta, citas, esperado):
+    assert streamlit_app.numerar_citas(respuesta, citas) == esperado
+
+
 @pytest.mark.parametrize("estado", ["completed", "needs_evidence", "failed"])
 def test_render_respuesta_neutraliza_imagenes_y_enlaces_y_conserva_cita(monkeypatch, estado):
     st = Mock()
@@ -101,6 +116,39 @@ def test_acceso_al_panel_desde_radio(monkeypatch, rol, opciones):
 
     assert not app.exception
     assert (app.sidebar.radio[0].options if app.sidebar.radio else []) == opciones
+
+
+@pytest.mark.parametrize("fuentes_citadas, captions_esperados", [
+    pytest.param([
+        {"id": 162, "fuente_id": "F162", "titulo": "Ficha", "seccion": "Alimentación"},
+        {"id": 606, "fuente_id": "F606", "titulo": "Manual", "seccion": "Montaje"},
+    ], ["\\[1\\] F606 — Manual · Montaje  \n\\[2\\] F162 — Ficha · Alimentación"], id="orden-de-citas"),
+    pytest.param([], [], id="sin-fuentes"),
+    pytest.param([
+        {"id": 606, "fuente_id": "F606", "titulo": "![x](http://evil.invalid/a.png)",
+         "seccion": "[clic](http://evil.invalid/)"},
+    ], [r"\[1\] F606 — \!\[x\]\(http://evil.invalid/a.png\) · \[clic\]\(http://evil.invalid/\)"],
+        id="escape-de-titulo-y-seccion"),
+])
+def test_revisiones_pendientes_muestra_citas_y_fuentes(monkeypatch, fuentes_citadas, captions_esperados):
+    monkeypatch.setattr("app.security.autenticacion.validar_sesion", lambda _: None)
+    monkeypatch.setattr("app.graph.aprobacion.pendientes", lambda _: [{
+        "id": 42, "version_informe": 1, "solicitante_id": 8,
+        "entrada": {"consulta": "¿Cómo se conecta el componente?"},
+        "resultado": {"respuesta": "Dato [c:162] y otro [c:606].", "citas": [606, 162]},
+        "chequeos": [], "fuentes_citadas": fuentes_citadas,
+    }])
+    app = AppTest.from_file(streamlit_app.__file__)
+    app.session_state["usuario"] = {"id": 7, "nombre": "Demo", "rol": "ingenieria"}
+    app.session_state["historial"] = []
+    app.run()
+    app.sidebar.radio[0].set_value("Revisiones pendientes").run()
+
+    assert not app.exception
+    assert app.title[0].value == "Revisiones pendientes"
+    informe = next(expansor for expansor in app.expander if expansor.label == "42 · versión 1")
+    assert [elemento.value for elemento in informe.get("markdown")] == [r"Dato **\[2\]** y otro **\[1\]**."]
+    assert [elemento.value for elemento in informe.get("caption")] == captions_esperados
 
 
 @pytest.mark.parametrize("situacion", ["datos", "vacio", "error", "denegado"])
