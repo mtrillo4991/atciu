@@ -82,6 +82,27 @@ Propuesta de Martín Trillo: sumar los SDK de Unitree. La guía oficial de desar
 
 Se descartaron los repos de aprendizaje por refuerzo, teleoperación y modelos de IA (fuera de alcance), y los de licencia `NOASSERTION`.
 
+### Ampliación del 8/12/2026: documentación oficial adicional (G15–G20)
+
+Objetivo: reducir la dependencia de la fuente secundaria Weston Robot (F04/F05) con documentación **oficial** de GitHub. Todos los archivos están fijados a un commit y se cargan con `backend/app/db/seed/006_fuentes_github_oficiales.sql`. Licencias según el campo `license` de la API de GitHub (la API se consultó el 8/12/2026).
+
+| ID | Repositorio @ commit | Archivo | Licencia | Qué cubre | Límites |
+|---|---|---|---|---|---|
+| G15 | unitree_rl_gym @ 276801e | deploy/deploy_real/README.md | BSD-3-Clause | Conexión de la PC al robot por cable Ethernet, identificación de la interfaz con `ifconfig` y su uso como argumento; arranque con el robot suspendido, `zero torque mode`, `debugging mode` (L2+R2 del mando) y salida de emergencia | Solo G1, H1 y H1_2 (humanoides). Es un ejemplo de demostración "no estable". La imagen con la IP no está en el texto: el valor 192.168.123.x sale de F06 |
+| G16 | unitree_rl_gym @ 276801e | README.md | BSD-3-Clause | Flujo Train, Play, Sim2Sim, Sim2Real; robots soportados (Go2, G1, H1, H1_2); despliegue C++ del G1 (`g1_deploy_run {net_interface}`) | No cubre B2. Orientado a aprendizaje por refuerzo |
+| G17 | unitree_ros @ de7f712 | robots/README.md | BSD-3-Clause | Catálogo de modelos URDF/MJCF por familia: cuadrúpedos (A1, A2, B1, B2, Go1, Go2, As2...), con ruedas (B2-W, Go2-W), humanoides (G1, H1, H1-2, H2, R1...), brazos y manos; grados de libertad y launch files | Describe modelos de simulación, no variantes comerciales ni precios |
+| G18 | unitree_ros @ de7f712 | robots/g1_description/README.md | BSD-3-Clause | Variantes del G1 (23/29 DoF, muñeca 4010/5010, cintura bloqueada, manos Dex3/Inspire), `mode_machine` según versión, G1+ de 31 DoF | Relación entre modelo de archivo y versión comercial no explícita |
+| G19 | unilidar_sdk2 @ 0e3c51f | README.md | BSD-3-Clause | SDK del LiDAR Unitree L2: ejes, IMU, modos de trabajo (FOV 180/192°, 2D/3D, Ethernet o serie), tópicos ROS/ROS 2 | Es el LiDAR como producto; no dice qué robots lo traen integrado (ver F01) |
+| G20 | unitree_ros2 @ 668d1ec | CHANGELOG.md | BSD-3-Clause | Historial de versiones del soporte ROS 2: ejemplos G1/Go2 agregados, APIs soportadas por distribución (Foxy/Humble), cambios incompatibles de mensajes | Solo versiones recientes (v0.2.0, v0.3.0) |
+
+**Temas de F04/F05 cubiertos ahora por fuentes oficiales:** conexión Ethernet de la PC y selección de la interfaz de red (G15 y F06), IP 192.168.123.99/24 (F06), requisitos del SDK (F07), simulación (G14), catálogo de modelos (G17, G18), modo debug y arranque seguro del G1 (G15).
+
+**No encontrado en GitHub (siguen dependiendo de F04/F05 o de captura manual):** salidas de 12/24 V y corrientes (M01 las cubre en parte), pinout de conectores (M02), E-Stop, cargador, modos de conexión del Go2 (AP, STA-L, STA-T, 4G), variantes que admiten desarrollo (Go2 EDU frente a AIR/PRO) y requisitos del SDK por modelo. Los repos oficiales no documentan nada de esto.
+
+**Descartados por relevancia:** `unitree_ros` README (simulación con ROS 1, no aplica a Foxy/Humble), ejemplo del H2X en `unitree_sdk2` (texto muy breve, modelo de nicho) y README de `unitree_robotskills` (presentación comercial sin datos técnicos).
+
+**Descartados por licencia:** `xr_teleoperate`, `unitree_sim_isaaclab` y `D2-Arm` (NOASSERTION o sin licencia). Sugerencia: fijar F06 (unitree_ros2 README, hoy en `master`) y F07 (unitree_sdk2 README, hoy en `main`) a los commits 668d1ec y b7fec60.
+
 ## 5. Captura manual de support.unitree.com
 
 El sitio bloquea el acceso automatizado con un firewall (Tencent EdgeOne, "Restricted Access") y no se intentó eludir. Las páginas necesarias las captura a mano una persona desde el navegador y se guardan en `data/raw/manual/` (fuera de git), con la fecha de captura.

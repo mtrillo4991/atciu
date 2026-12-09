@@ -21,6 +21,11 @@ FUENTES = {
 SHA_SDK2_PY = "814556d15970dd2ecf1c9984e845ca02ab07e206"
 SHA_SDK2 = "b7fec6020eb93d4c059a6edf19905e12a75a8d3d"
 SHA_MUJOCO = "1eb6642e3f3fdfb7fb13a9794fd6a2dd93ea0e7d"
+# Ampliación oficial (006). Licencias según la API de GitHub: todas BSD-3-Clause.
+SHA_ROS = "de7f712acbe0b9dde77ca4e1c35183396c2a9b82"
+SHA_RL_GYM = "276801e46c5d433564f24658bac64f254b7d2d4b"
+SHA_UNILIDAR = "0e3c51f512e6b8ff60b8c32f160b412cb48445c2"
+SHA_ROS2 = "668d1ec5a05d1c38d3306bdca7d59f2ba3581a88"
 _RAW = "https://raw.githubusercontent.com/unitreerobotics"
 ARCHIVOS_GITHUB = {
     "G01": ("unitree_sdk2_python", SHA_SDK2_PY, "README.md", "md"),
@@ -37,6 +42,12 @@ ARCHIVOS_GITHUB = {
     "G12": ("unitree_sdk2", SHA_SDK2, "include/unitree/robot/go2/sport/sport_client.hpp", "cpp"),
     "G13": ("unitree_sdk2", SHA_SDK2, "include/unitree/robot/g1/loco/g1_loco_client.hpp", "cpp"),
     "G14": ("unitree_mujoco", SHA_MUJOCO, "readme.md", "md"),
+    "G15": ("unitree_rl_gym", SHA_RL_GYM, "deploy/deploy_real/README.md", "md"),
+    "G16": ("unitree_rl_gym", SHA_RL_GYM, "README.md", "md"),
+    "G17": ("unitree_ros", SHA_ROS, "robots/README.md", "md"),
+    "G18": ("unitree_ros", SHA_ROS, "robots/g1_description/README.md", "md"),
+    "G19": ("unilidar_sdk2", SHA_UNILIDAR, "README.md", "md"),
+    "G20": ("unitree_ros2", SHA_ROS2, "CHANGELOG.md", "md"),
 }
 for _fid, (_repo, _sha, _ruta, _tipo) in ARCHIVOS_GITHUB.items():
     FUENTES[_fid] = (f"{_RAW}/{_repo}/{_sha}/{_ruta}", _tipo)
