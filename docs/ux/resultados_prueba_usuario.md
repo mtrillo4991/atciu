@@ -64,6 +64,25 @@ Implementación de Codex en la rama `feat/ux-prueba1`, con revisión, ajustes y 
 - **Variabilidad de la extracción.** Al repetir T4 se observó que la extracción de parámetros con el LLM no es determinista: en una corrida el chequeo de corriente dio "Compatible" y en otra "Datos insuficientes". El motor de reglas es determinístico, pero sus entradas no. Queda registrado como riesgo: la aprobación humana del informe es la barrera.
 - **Nueva prueba con usuario.** Los juicios de la tabla de Nielsen corresponden a la prueba original. Sin una segunda prueba con usuario no se pueden volver a juzgar.
 
+## Revisión de interfaz con skills (9/12/2026)
+
+Revisión experta posterior a la prueba, sin usuario, con tres skills instaladas: `web-design-guidelines` (guías de interfaz de Vercel, snapshot fijado por SHA-256), `frontend-ui-engineering` (accesibilidad WCAG 2.1 AA, estados y diseño responsive) y `dataviz` (panel de uso). Antes se aplicó `developing-with-streamlit` para el tema: claro y oscuro nativos en `.streamlit/config.toml`, sin CSS, e íconos Material en lugar de emojis. Todo se verificó con Playwright sobre la app real, con la base y el modelo de producción, en escritorio (1400 px) y celular (390 px).
+
+| Prueba | Método | Resultado | Corrección |
+|---|---|---|---|
+| Contraste de texto | Color efectivo de cada texto visible contra su fondo (fórmula WCAG). Los textos secundarios de Streamlit usan opacidad 0,6 | Tema claro: textos secundarios a 4,1–4,3:1, debajo de 4,5:1. Incluye los avisos de seguridad y el glosario. Tema oscuro: 5,6–6,1:1 | Texto del tema claro `#0b1220`: 4,8–4,9:1 |
+| Contraste del botón primario | Texto blanco sobre el color primario | Tema oscuro: 3,4:1 | Primario `#3572b5`: 5,0:1 con el texto y 3,6:1 contra el fondo (mínimo 3:1 para componentes) |
+| Teclado | Recorrido con Tab y registro de cada foco | Orden lógico (barra lateral → menú → respuesta → fuentes → campo de consulta) y foco visible en todos los controles. El ancla del título era una parada sin uso | Títulos y subtítulos sin ancla |
+| Celular (390 px) | Consulta de integración completa | Sin desborde horizontal: la tabla de chequeos entra en 297 px. El texto de ayuda del campo se cortaba ("…(máx. 1000") | Texto de ayuda corto; el límite lo sigue aplicando el campo |
+| Panel de uso y costos | Revisión con criterios de `dataviz` | Costo total cortado ("USD 0.8150…") por 6 decimales; barras de 2 px en un eje temporal con fechas en inglés ("Thu 26", "Dec 06"); costo diario como línea | 4 decimales e indicadores con borde; días como categorías dd/mm en orden cronológico; ambas series en barras con texto alternativo |
+| Consola del navegador | Errores durante el uso | Un error interno de Streamlit del grabador de audio del chat (`wavesurfer`: "Container not found"). La app no usa audio | Sin acción: no es código del proyecto y no tiene efecto visible |
+
+**Decisión humana:** se retiraron las consultas de ejemplo de la pantalla vacía porque no aportaban.
+
+Capturas: [tema claro](../evidencia/capturas/ux/revision_tema_claro.png), [tema oscuro con tabla de chequeos](../evidencia/capturas/ux/revision_tema_oscuro_chequeos.png), [celular](../evidencia/capturas/ux/revision_movil_390.png), [panel antes](../evidencia/capturas/ux/revision_panel_antes.png) y [panel después](../evidencia/capturas/ux/revision_panel_despues.png). Las capturas son de una vista local de la app real con una sesión de usuario demo precargada.
+
+**Límites de esta revisión:** no se probó con lector de pantalla ni con zoom al 200 %. Las guías de Vercel asumen HTML o React, y los puntos que dependen del HTML generado por Streamlit (atributos de formularios, `color-scheme`, etc.) no se pueden cambiar desde la app.
+
 ## Límites de la prueba
 
 - **Un solo participante.** Los hallazgos son cualitativos y no permiten generalizar. La plantilla de la hoja de respuestas admite más participantes (`respuestas_prueba_usuario_N`).

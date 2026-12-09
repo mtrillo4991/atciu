@@ -77,9 +77,9 @@ Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimiz
 
 | Componente | Tecnología seleccionada | Justificación técnica (frente a alternativas) |
 |---|---|---|
-| Frontend | Streamlit | Chat, fuentes y formularios de revisión en Python, con el estado de sesión compartido con el backend. Frente a Next.js, reduce la integración en un plazo de una semana a costa de menos control visual. El progreso se muestra nodo por nodo mientras corre el grafo. [ADR 0001](../adr/0001-monolito-streamlit.md) |
+| Frontend | Streamlit | Chat, fuentes y formularios de revisión en Python, con el estado de sesión compartido con el backend. Frente a Next.js, reduce la integración en un plazo de una semana a costa de menos control visual. El progreso se muestra nodo por nodo mientras corre el grafo. Tema claro u oscuro nativo, con contraste WCAG AA medido. [ADR 0001](../adr/0001-monolito-streamlit.md) |
 | Backend | Monolito modular Python (`backend/app`) | Frente a FastAPI con cliente HTTP, elimina un salto de red interno. Pool de conexiones PostgreSQL (1–5, timeouts de 10 s y 15 s por sentencia). La cuota se verifica en una sola sentencia con lock por usuario: 4 pedidos simultáneos → 1 permitido. Con 8 consultas técnicas simultáneas: 32/32 completadas, sin errores y p95 de 11,3 s (el pool llega a 5 conexiones sin dominar la latencia). Latencia de la consulta técnica: 12,6 s → 9,9 s de promedio (máx. 11,3 s) tras las optimizaciones del 6/12. [Rendimiento](../rendimiento.md) |
-| Base de datos | Supabase PostgreSQL 17 + pgvector + tsvector | Transacciones ACID para cuotas, aprobaciones y auditoría, y búsqueda híbrida con filtros de rol, vigencia y variante en SQL, en una sola base. Con 429 fragmentos vigentes (≈ 12 MB) la búsqueda vectorial es exacta; el índice HNSW queda para cuando crezca el corpus. Evaluación: la híbrida recupera el fragmento correcto en 30/30 consultas (vector 29/30, texto 25/30). [Evaluación del RAG](../evaluacion-rag/README.md) · [ADR 0002](../adr/0002-graphrag.md) |
+| Base de datos | Supabase PostgreSQL 17 + pgvector + tsvector | Transacciones ACID para cuotas, aprobaciones y auditoría, y búsqueda híbrida con filtros de rol, vigencia y variante en SQL, en una sola base. Con 787 fragmentos vigentes de 49 fuentes oficiales (≈ 6 MB) la búsqueda vectorial es exacta; el índice HNSW queda para cuando crezca el corpus. Evaluación: la híbrida recupera el fragmento correcto en 25 de 26 consultas dentro de los 10 primeros (vector 25/26, texto 21/26). [Evaluación del RAG](../evaluacion-rag/README.md) · [ADR 0002](../adr/0002-graphrag.md) |
 | Modelo de IA | GPT-5.4 mini + text-embedding-3-small | Salida estructurada Pydantic en los 4 nodos con LLM. USD 0,75 / 4,50 por millón de tokens de entrada/salida (frente a USD 2,50 / 15,00 de GPT-5.4). La ventana de contexto no es limitante: la llamada más grande medida usó ≈ 5.900 tokens de entrada. Costo medido: USD 0,0065 por consulta. Esfuerzo de razonamiento `none` en clasificar y evaluar (−1,2 s sin cambios de calidad observados). [Stack](../arquitectura/stack.md) |
 | Orquestación | LangGraph | Frente a enrutamiento manual o un agente ReAct, explicita rutas, estado por turno y el reintento acotado de redacción; cada nodo queda medido. [Grafo](../arquitectura/grafo-consulta.md) |
 | Despliegue / Hosting | Streamlit Community Cloud + Supabase + GitHub Actions | Despliegue continuo desde `main`; CI con pytest offline y gitleaks; tarea programada que mantiene activa la base del plan gratuito. Costo de hosting USD 0 por mes más el consumo de OpenAI. [CI](../../.github/workflows/ci.yml) · [keep-alive](../../.github/workflows/mantener-db-activa.yml) |
@@ -141,6 +141,8 @@ Cuestionario de cierre (1 a 5): progreso visible **5**, comprensión sin saber d
 
 Fuera de la interfaz, la prueba también detectó problemas de calidad del RAG: una tabla de Unitree con símbolos ● y ○ mal interpretada (T5) y una variante de robot no distinguida (T6). Es un único participante, así que los hallazgos son cualitativos. Los juicios de la tabla corresponden a la prueba original y sin una nueva prueba con usuario no se vuelven a juzgar.
 
+**Revisión con skills (9/12)** (`web-design-guidelines`, `frontend-ui-engineering`, `dataviz`, verificada con Playwright): 7 hallazgos corregidos (contraste WCAG AA, panel de uso, texto cortado en celular) y modo oscuro agregado. [Detalle](../ux/resultados_prueba_usuario.md#revisión-de-interfaz-con-skills-9122026)
+
 ## 5. Log de ciberseguridad OWASP
 
 | Riesgo identificado | Tipo / Estándar | Medida implementada en código |
@@ -190,9 +192,9 @@ Reglas fijas versionadas en el repositorio para que la IA trabaje siempre con el
 | [`CLAUDE.md`](../../CLAUDE.md) del proyecto | El LLM no decide compatibilidad, permisos ni aprobaciones; solo datos públicos o sintéticos; secretos fuera del repo; formato de commits y registro | Todas las sesiones de Claude Code |
 | [`arquitecto`](../../.claude/agents/arquitecto.md) | Grafo, contratos, esquema y diagramas contrastados con el código | Diagramas generados desde el código |
 | [`auditor-seguridad`](../../.claude/agents/auditor-seguridad.md) | Inyección, secretos, fuga de datos y abuso de cuota, cada mitigación con su test | Auditoría previa al despliegue: 18 hallazgos |
-| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos con datos sintéticos marcados | Inventario de 11 fuentes |
+| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos con datos sintéticos marcados | Inventario: hoy 49 fuentes oficiales |
 | Reglas comunes de Codex | Rama propia, sin secretos ni red, sin commits, tests offline y reporte de lo no probado | Todas las tareas de Codex |
-| Skill oficial `developing-with-streamlit` | Buenas prácticas de Streamlit 1.65 | Revisión del frontend |
+| `developing-with-streamlit` y 3 skills de interfaz | Tema nativo sin CSS, WCAG y gráficos | Modo oscuro y 7 hallazgos (sección 4) |
 
 Hay otros cinco agentes definidos en [`.claude/agents/`](../../.claude/agents/); sus tareas las resolvió Claude Code directamente o se delegaron a Codex.
 
@@ -209,6 +211,7 @@ Ningún error grave lo encontró un test simulado: salieron de pruebas reales, d
 | Salida segura que quitaba todo el formato | Codex | Claude, al ver la respuesta en la interfaz | Reemplazo por un escape de Markdown |
 | "1000 2000 3000 rpm" enmascarado como teléfono | Codex | Claude, con casos de prueba propios | Patrón más estricto y tests de valores técnicos |
 | Un segundo envío cortaba la consulta en curso sin aviso | Interfaz | Claude, con la guía oficial de Streamlit | Chat bloqueado mientras se procesa |
+| Autonomía del A2 "no documentada" pese a figurar como *Endurance* | Prompts del RAG | El autor, en la app | Sinónimos en los prompts: de 2/5 a 8/10 |
 
 ### 6.5 Evidencia del proceso
 
@@ -235,7 +238,7 @@ Ensayo medido sobre el clasificador A1: mismo prompt y contrato Pydantic, 40 con
 | llama3.2:3b (local) | 33/40 | 1/3 | 7,9 s | USD 0 |
 | qwen3-vl:2b (local) | timeout en 11 de 14 | — | > 180 s | USD 0 |
 
-**1. Sustitución de componentes.** El clasificador A1 es sustituible y quedó implementado como opción (`CLASIFICADOR_PROVEEDOR=ollama`): si Ollama falla o tarda, la consulta pasa sola a la nube, y una barrera en código fuerza la ruta de precio ante señales explícitas, que era el error típico del modelo chico. Probado de punta a punta: A1 local tarda 3,7 s con el modelo cargado y 13,1 s en frío. Los embeddings también se midieron con modelos locales ([evaluación](../ia-local/embeddings_locales.md#interpretación)): **bge-m3** (multilingüe) encuentra el fragmento correcto en 29 de 30 consultas en modo híbrido, frente a 30/30 de OpenAI, y en vector solo ordena casi igual (MRR 0,77 contra 0,80); nomic-embed-text, entrenado en inglés, cae a MRR 0,49. Migrar exige una columna `vector(1024)`, reindexar (≈ 6 min en CPU) y un servidor con Ollama: el ahorro es despreciable y el motivo sería la soberanía de documentos confidenciales; la extracción eléctrica (A4) y la redacción con citas siguen en la nube hasta validar alternativas.
+**1. Sustitución de componentes.** El clasificador A1 es sustituible y quedó implementado como opción (`CLASIFICADOR_PROVEEDOR=ollama`): si Ollama falla o tarda, la consulta pasa sola a la nube, y una barrera en código fuerza la ruta de precio ante señales explícitas, que era el error típico del modelo chico. Probado de punta a punta: A1 local tarda 3,7 s con el modelo cargado y 13,1 s en frío. Los embeddings también se midieron con modelos locales ([evaluación](../ia-local/embeddings_locales.md#interpretación)): **bge-m3** (multilingüe) encuentra el fragmento correcto en 29 de 30 consultas en modo híbrido, frente a 30/30 de OpenAI (medido el 7/12 con el corpus y el dataset de ese momento), y en vector solo ordena casi igual (MRR 0,77 contra 0,80); nomic-embed-text, entrenado en inglés, cae a MRR 0,49. Migrar exige una columna `vector(1024)`, reindexar (≈ 6 min en CPU) y un servidor con Ollama: el ahorro es despreciable y el motivo sería la soberanía de documentos confidenciales; la extracción eléctrica (A4) y la redacción con citas siguen en la nube hasta validar alternativas.
 
 **2. Aporte al negocio.** A1 es solo ≈ 15–18 % del costo de una consulta, así que el ahorro directo es chico. El valor está en la continuidad (enrutamiento y respuestas fijas sin Internet), la soberanía de datos (si se cargaran fichas internas de clientes o márgenes, la clasificación no las sacaría de la empresa) y un costo predecible sobre hardware existente.
 

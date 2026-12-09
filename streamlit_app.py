@@ -43,7 +43,7 @@ INTENCION_LEGIBLE = {"comercial_tecnica": "Características de producto", "tecni
 
 # ---------------------------------------------------------------- login
 def login() -> None:
-    st.title("ATCIU", icon=":material/precision_manufacturing:")
+    st.title("ATCIU", icon=":material/precision_manufacturing:", anchor=False)
     st.caption("Asistente técnico-comercial y de integración Unitree · uso interno")
     if mensaje := st.session_state.pop("sesion_revocada", None):
         st.warning(mensaje)
@@ -99,7 +99,7 @@ def cerrar_sesion_revocada(exc: SesionRevocada) -> None:
 
 
 def revisiones_pendientes(usuario):
-    st.title("Revisiones pendientes")
+    st.title("Revisiones pendientes", anchor=False)
     if mensaje := st.session_state.pop("revision_registrada", None):
         st.success(mensaje)
     try:
@@ -254,7 +254,7 @@ def procesar(consulta: str) -> None:
 
 
 def uso_y_costos(usuario: dict) -> None:
-    st.title("Uso y costos")
+    st.title("Uso y costos", anchor=False)
     st.caption("Últimos 14 días calendario, incluido hoy, según la zona horaria de la base de datos.")
     try:
         uso = panel.uso_del_periodo(usuario)
@@ -272,24 +272,30 @@ def uso_y_costos(usuario: dict) -> None:
         st.info("No hay datos de consultas, consumo ni bloqueos del guard en este período.")
     else:
         columnas = st.columns(3)
-        columnas[0].metric("Consultas finalizadas", uso["consultas"])
-        columnas[1].metric("Costo total", f"USD {uso['costo_usd']:.6f}")
+        # 4 decimales: con 6 el valor se cortaba ("USD 0.8150…") en la columna.
+        columnas[0].metric("Consultas finalizadas", uso["consultas"], border=True)
+        columnas[1].metric("Costo total", f"USD {uso['costo_usd']:.4f}", border=True)
         promedio = uso["costo_promedio_usd"]
-        columnas[2].metric("Costo promedio por consulta", f"USD {promedio:.6f}" if promedio is not None else "—")
+        columnas[2].metric("Costo promedio por consulta", f"USD {promedio:.4f}" if promedio is not None else "—",
+                           border=True)
         st.caption("El total incluye ingesta. El promedio usa el gasto de consultas y las consultas finalizadas sin bloqueo.")
         if uso["consultas"] or uso["llamadas"]:
-            st.subheader("Consultas por día")
-            st.bar_chart(uso["dias"], x="dia", y="consultas", x_label="Día", y_label="Consultas")
-            st.subheader("Costo por día")
-            st.line_chart(uso["dias"], x="dia", y="costo_usd", x_label="Día", y_label="USD")
+            # Días como categorías "dd/mm" en orden cronológico: barras legibles y fechas en español
+            # (el eje temporal de Vega usa el idioma del navegador: "Thu 26", "Dec 06").
+            dias = [{"Día": f"{d['dia']:%d/%m}", "Consultas": d["consultas"], "USD": d["costo_usd"]}
+                    for d in uso["dias"]]
+            st.subheader("Consultas por día", anchor=False)
+            st.bar_chart(dias, x="Día", y="Consultas", sort=False, alt="Consultas finalizadas por día")
+            st.subheader("Costo por día", anchor=False)
+            st.bar_chart(dias, x="Día", y="USD", sort=False, alt="Costo en USD por día")
     if consultas:
-        st.subheader("Latencia de punta a punta por tipo e intención")
+        st.subheader("Latencia de punta a punta por tipo e intención", anchor=False)
         st.dataframe(consultas, hide_index=True)
     if nodos:
-        st.subheader("Latencia y tokens promedio por nodo")
+        st.subheader("Latencia y tokens promedio por nodo", anchor=False)
         st.caption("promedio_ms mide el paso completo. La latencia de llamada y los tokens se promedian por llamada registrada.")
         st.dataframe(nodos, hide_index=True)
-    st.subheader("Bloqueos del guard")
+    st.subheader("Bloqueos del guard", anchor=False)
     st.dataframe([{"Motivo": motivo, "Bloqueos": total} for motivo, total in bloqueos.items()], hide_index=True)
     st.caption("Logins bloqueados por límite de intentos: la auditoría actual no los registra.")
 
@@ -329,7 +335,7 @@ def app() -> None:
         uso_y_costos(usuario)
         return
 
-    st.title("ATCIU", icon=":material/precision_manufacturing:")
+    st.title("ATCIU", icon=":material/precision_manufacturing:", anchor=False)
     st.caption("Consultas técnicas sobre robots Unitree: especificaciones, interfaces, SDK e integraciones.")
 
     historial = st.session_state.historial
@@ -351,7 +357,8 @@ def app() -> None:
 
     # submit_mode="disable": bloquea el campo mientras se procesa; un segundo envío reiniciaría el script
     # y cortaría la consulta en curso sin aviso (Nielsen 5).
-    consulta = st.chat_input(f"Escribí tu consulta técnica (máx. {MAX_CHARS} caracteres)", max_chars=MAX_CHARS,
+    # Texto corto: en celular el largo anterior se cortaba. El límite lo muestra el contador del campo.
+    consulta = st.chat_input("Escribí tu consulta técnica…", max_chars=MAX_CHARS,
                              submit_mode="disable")
     if consulta:
         # Prevención de errores (Nielsen 5): validación local antes de gastar tokens.

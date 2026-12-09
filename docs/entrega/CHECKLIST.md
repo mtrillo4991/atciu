@@ -31,7 +31,7 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Sección 5 · Log con mínimo cuatro riesgos mitigados en código, tipo y medida | cumplido | 7 riesgos con medida en código (incluida la privacidad) y enlace al archivo. [Log](ENTREGA.md#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final). No hay cuota por IP ni anonimización de entradas: la cuota es por usuario autenticado y el corpus es público o sintético |
 | Sección 6 · Tabla de herramientas realmente usadas, uso y evaluación crítica | cumplido | [Tabla](ENTREGA.md#6-registro-crítico-de-co-work-en-el-desarrollo) · [Equipos, aportes y fallos](../cowork/seccion6_herramientas.md) · [Registro](../cowork/REGISTRO.md) |
 | Sección 6 · Un párrafo personal sobre qué parte habría demorado el triple y en qué fallo grave tuvo que intervenir el programador | cumplido | [Reflexión de Martín](ENTREGA.md#reflexión-obligatoria-de-co-work) (206 palabras), contrastada con el [registro](../cowork/REGISTRO.md) |
-| Sección 7 · Sustitución de llamadas en nube por IA local y costo por token | cumplido | [Análisis de A1 y embeddings](../ia-local/analisis.md#1-qué-componentes-de-la-nube-se-pueden-sustituir); embeddings locales medidos (bge-m3: 29/30 frente a 30/30 de OpenAI) en la [evaluación](../ia-local/embeddings_locales.md) |
+| Sección 7 · Sustitución de llamadas en nube por IA local y costo por token | cumplido | [Análisis de A1 y embeddings](../ia-local/analisis.md#1-qué-componentes-de-la-nube-se-pueden-sustituir); embeddings locales medidos (bge-m3: 29/30 frente a 30/30 de OpenAI, corpus del 7/12) en la [evaluación](../ia-local/embeddings_locales.md) |
 | Sección 7 · Viabilidad comercial offline y datos dentro de la organización | cumplido | [Análisis de negocio](../ia-local/analisis.md#2-qué-aporta-al-negocio) |
 | Sección 7 · Aprendizaje profesional sobre VRAM, cuantización y longitud de contexto | cumplido | [Análisis de hardware](../ia-local/analisis.md#3-qué-cambia-en-la-práctica-profesional) |
 | Sección 7 · Límites de latencia, memoria y razonamiento complejo | cumplido | [Análisis de límites](../ia-local/analisis.md#4-qué-limitaciones-concretas-tiene) · [Benchmark](../ia-local/benchmark/resumen.md) |
@@ -50,7 +50,7 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Mejora | Estado | Evidencia |
 |---|---|---|
 | Latencia | cumplido | 12,6 s → 9,9 s promedio, máximo 11,3 s. [Rendimiento](../rendimiento.md) |
-| Evaluación del RAG | cumplido | Híbrida 30/30 en top-10; peor orden que el vector solo, documentado. [Evaluación](../evaluacion-rag/README.md) |
+| Evaluación del RAG | cumplido | Híbrida 25/26 en top-10; peor orden que el vector solo, documentado. [Evaluación](../evaluacion-rag/README.md) |
 | A1 local con Ollama | cumplido | Opción con respaldo y barrera de precio, probada de punta a punta. [Análisis](../ia-local/analisis.md) |
 | Panel de uso | cumplido | Capturas 07a–07c en producción. [Evidencia](../evidencia/README.md) |
 

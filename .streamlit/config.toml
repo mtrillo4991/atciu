@@ -16,7 +16,7 @@ linkUnderline = false
 primaryColor = "#1f4e79"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f4f6f9"
-textColor = "#1b2330"
+textColor = "#0b1220"  # captions (opacidad 0,6) ≥ 4,5:1 sobre #f4f6f9
 borderColor = "#d6dce5"
 linkColor = "#1f5fa0"
 codeBackgroundColor = "#f4f6f9"
@@ -26,7 +26,7 @@ backgroundColor = "#f4f6f9"
 secondaryBackgroundColor = "#e9edf3"
 
 [theme.dark]
-primaryColor = "#4a8fd4"
+primaryColor = "#3572b5"  # texto blanco 5,0:1; contra el fondo 3,6:1
 backgroundColor = "#0f1720"
 secondaryBackgroundColor = "#18222e"
 textColor = "#e3e9f0"
