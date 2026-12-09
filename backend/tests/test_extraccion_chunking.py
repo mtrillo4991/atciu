@@ -25,7 +25,7 @@ def test_detecta_go2x_sin_confundir_g1_edu():
 
 
 def test_variantes_por_defecto_del_documento():
-    assert detectar_variantes("texto sin modelo", "F04") == ["B2"]
+    assert detectar_variantes("texto sin modelo", "F02") == ["B2"]
     assert detectar_variantes("texto sin modelo", "F08") == []
 
 

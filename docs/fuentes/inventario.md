@@ -143,3 +143,9 @@ Páginas "About" de la guía de desarrollo de cada modelo en support.unitree.com
 
 Cubren de forma oficial varios temas que antes solo aportaba Weston (F04/F05): salidas de 12 V, batería y cargador, 4G y variantes del Go2 que admiten desarrollo. No cubren los modos de conexión AP/STA del Go2 ni la parada de emergencia del B2, que están en subpáginas no guardadas.
 
+### Retiro de Weston Robot (F04/F05, 8/12/2026)
+
+Se decidió usar solo fuentes oficiales. F04 y F05 dejaron de estar vigentes con `backend/app/db/seed/008_desactiva_weston.sql` (reversible: documentos, versiones y fragmentos se conservan, pero el buscador no los ve) y se quitaron del registro de descarga. La interfaz "Salida batería (BAT)" del B2 pasó a la fuente oficial M03. Hubo al menos una contradicción con la guía oficial: Weston indicaba 3,5 m/s de velocidad máxima para el B2 y M03 indica más de 6 m/s, limitada por seguridad.
+
+**Queda sin cobertura oficial cargada:** los modos de conexión de la app del Go2 (AP, STA-L, STA-T) y el estado de la interfaz de parada de emergencia del B2. ATCIU responde que el dato no está en la documentación disponible.
+

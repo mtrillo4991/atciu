@@ -5,9 +5,12 @@ de ventas e ingeniería. Compara texto completo, similitud vectorial y fusión R
 
 ## Dataset y criterio
 
-`consultas.jsonl` contiene 35 consultas en español. Hay 28 respaldadas por
-documentación de Unitree, Weston o fabricantes de componentes, dos por guías
-sintéticas y cinco sin respuesta en el corpus revisado. La muestra cubre Go2,
+`consultas.jsonl` contiene 35 consultas en español. Hay 26 respaldadas por
+documentación oficial de Unitree o de fabricantes de componentes, dos por guías
+sintéticas y siete sin respuesta en el corpus revisado. El 8/12/2026 se retiró
+Weston Robot (F04/F05): Q02 y Q07 pasaron a `sin_respuesta` (modos de conexión
+del Go2 y parada de emergencia del B2 no figuran en fuentes oficiales cargadas),
+Q06 se reescribió contra la guía oficial del B2 (M03) y Q04 quedó solo con F01. La muestra cubre Go2,
 B2, G1, SDK, ROS 2, simulación y fichas técnicas de accesorios.
 
 Cuatro consultas llevan la etiqueta `codigo_exacto` y preguntan por
