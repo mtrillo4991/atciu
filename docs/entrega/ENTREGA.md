@@ -223,7 +223,7 @@ Ningún error grave lo encontró un test simulado: salieron de pruebas reales, d
 
 Cada push corre los tests y gitleaks en [GitHub Actions](https://github.com/mtrillo4991/atciu/actions) ([captura](../evidencia/capturas/proceso/p02b_ci_recorte.png)).
 
-[COMPLETAR captura: Claude Code mostrando un plan para aprobar o integrando una tarea de Codex]
+![Claude Code integra una tarea de Codex: verificación en el navegador, commit con coautoría, merge y CI](../evidencia/capturas/proceso/p04b_claude_code_codex_recorte.png)
 
 ### Reflexión obligatoria de co-work
 
