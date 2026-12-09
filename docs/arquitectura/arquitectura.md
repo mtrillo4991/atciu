@@ -50,7 +50,7 @@ flowchart LR
 
     subgraph OFF["Pipeline offline (scripts/, ejecutado a mano por el desarrollador)"]
         direction TB
-        D1["ingesta_descargar.py<br/>httpx → data/raw/ (fuera de git)<br/>+ capturas manuales data/raw/manual/M01–M02<br/>+ sintéticos data/seed/docs/S01–S02"]
+        D1["ingesta_descargar.py<br/>httpx → data/raw/ (fuera de git)<br/>+ capturas manuales data/raw/manual/M01–M02"]
         D2["rag/extraccion.py<br/>HTML · Markdown · PDF · código py/cpp → Bloques"]
         D3["rag/chunking.py<br/>≤1200 chars, 1 línea de solapamiento,<br/>encabezado de contexto + etiquetas de variante"]
         D4["rag/embeddings.py<br/>lotes de 64"]

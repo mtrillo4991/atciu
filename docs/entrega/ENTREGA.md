@@ -29,7 +29,7 @@ La arquitectura es un monolito Streamlit que ejecuta un grafo LangGraph de 12 no
 
 El desarrollo se hizo en co-work: el alcance y la validación del dominio quedaron a cargo del autor; Claude Code planificó, probó contra servicios reales e integró; Codex, orquestado por Claude Code, implementó módulos y revisó el proyecto. Las pruebas reales detectaron errores que los tests simulados no veían.
 
-Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimizar; la búsqueda híbrida recupera el fragmento correcto en 30 de 30 consultas de evaluación; costo de USD 0,0065 por consulta. Un clasificador local (qwen2.5:3b en Ollama) acertó la ruta en 37 de 40 casos sin costo de API, a cambio de mayor latencia.
+Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimizar; la búsqueda híbrida halla el fragmento correcto en 25 de 26 consultas de evaluación; USD 0,006 por consulta. Un clasificador local (qwen2.5:3b en Ollama) acertó la ruta en 37 de 40 casos sin costo de API, a cambio de mayor latencia.
 
 ## 1. Arquitectura técnica definitiva y modelo UML
 
@@ -78,11 +78,11 @@ Resultados medidos: consulta técnica de 12,6 s a 9,9 s de promedio tras optimiz
 | Componente | Tecnología seleccionada | Justificación técnica (frente a alternativas) |
 |---|---|---|
 | Frontend | Streamlit | Chat, fuentes y formularios de revisión en Python, con el estado de sesión compartido con el backend. Frente a Next.js, reduce la integración en un plazo de una semana a costa de menos control visual. El progreso se muestra nodo por nodo mientras corre el grafo. Tema claro u oscuro nativo, con contraste WCAG AA medido. [ADR 0001](../adr/0001-monolito-streamlit.md) |
-| Backend | Monolito modular Python (`backend/app`) | Frente a FastAPI con cliente HTTP, elimina un salto de red interno. Pool de conexiones PostgreSQL (1–5, timeouts de 10 s y 15 s por sentencia). La cuota se verifica en una sola sentencia con lock por usuario: 4 pedidos simultáneos → 1 permitido. Con 8 consultas técnicas simultáneas: 32/32 completadas, sin errores y p95 de 11,3 s (el pool llega a 5 conexiones sin dominar la latencia). Latencia de la consulta técnica: 12,6 s → 9,9 s de promedio (máx. 11,3 s) tras las optimizaciones del 6/12. [Rendimiento](../rendimiento.md) |
-| Base de datos | Supabase PostgreSQL 17 + pgvector + tsvector | Transacciones ACID para cuotas, aprobaciones y auditoría, y búsqueda híbrida con filtros de rol, vigencia y variante en SQL, en una sola base. Con 787 fragmentos vigentes de 49 fuentes oficiales (≈ 6 MB) la búsqueda vectorial es exacta; el índice HNSW queda para cuando crezca el corpus. Evaluación: la híbrida recupera el fragmento correcto en 25 de 26 consultas dentro de los 10 primeros (vector 25/26, texto 21/26). [Evaluación del RAG](../evaluacion-rag/README.md) · [ADR 0002](../adr/0002-graphrag.md) |
-| Modelo de IA | GPT-5.4 mini + text-embedding-3-small | Salida estructurada Pydantic en los 4 nodos con LLM. USD 0,75 / 4,50 por millón de tokens de entrada/salida (frente a USD 2,50 / 15,00 de GPT-5.4). La ventana de contexto no es limitante: la llamada más grande medida usó ≈ 5.900 tokens de entrada. Costo medido: USD 0,0065 por consulta. Esfuerzo de razonamiento `none` en clasificar y evaluar (−1,2 s sin cambios de calidad observados). [Stack](../arquitectura/stack.md) |
+| Backend | Monolito modular Python (`backend/app`) | Frente a FastAPI con cliente HTTP, elimina un salto de red interno. Pool de conexiones PostgreSQL (1–5, timeouts de 10 s y 15 s por sentencia). La cuota se verifica en una sola sentencia con lock por usuario: 4 pedidos simultáneos → 1 permitido. Concurrencia con 1 a 8 hilos: 32/32 consultas sin errores; con 8 simultáneas, máximo 11,5 s. Latencia de la consulta técnica: 12,6 s → 9,9 s de promedio (máx. 11,3 s) tras las optimizaciones del 6/12. [Rendimiento](../rendimiento.md) |
+| Base de datos | Supabase PostgreSQL 17 + pgvector + tsvector | Transacciones ACID para cuotas, aprobaciones y auditoría, y búsqueda híbrida con filtros de rol, vigencia y variante en SQL, en una sola base. Con 787 fragmentos vigentes de 49 fuentes oficiales (≈ 6 MB) la búsqueda vectorial recorre todo el corpus (exacta); el índice HNSW queda para cuando crezca. Evaluación: la híbrida recupera el fragmento correcto en 25 de 26 consultas dentro de los 10 primeros (vector 25/26, texto 21/26). [Evaluación del RAG](../evaluacion-rag/README.md) · [ADR 0002](../adr/0002-graphrag.md) |
+| Modelo de IA | GPT-5.4 mini + text-embedding-3-small | Salida estructurada Pydantic en los 4 nodos con LLM. USD 0,75 / 4,50 por millón de tokens de entrada/salida (frente a USD 2,50 / 15,00 de GPT-5.4). La ventana de contexto no es limitante: la llamada más grande medida usó ≈ 5.900 tokens de entrada. Costo medido: USD 0,0060 de promedio sobre 139 consultas (panel de uso, 9/12). Esfuerzo de razonamiento `none` en clasificar y evaluar (−1,2 s sin cambios de calidad observados). [Stack](../arquitectura/stack.md) |
 | Orquestación | LangGraph | Frente a enrutamiento manual o un agente ReAct, explicita rutas, estado por turno y el reintento acotado de redacción; cada nodo queda medido. [Grafo](../arquitectura/grafo-consulta.md) |
-| Despliegue / Hosting | Streamlit Community Cloud + Supabase + GitHub Actions | Despliegue continuo desde `main`; CI con pytest offline y gitleaks; tarea programada que mantiene activa la base del plan gratuito. Costo de hosting USD 0 por mes más el consumo de OpenAI. [CI](../../.github/workflows/ci.yml) · [keep-alive](../../.github/workflows/mantener-db-activa.yml) |
+| Despliegue / Hosting | Streamlit Community Cloud + Supabase + GitHub Actions | Despliegue continuo desde `main`; CI con pytest offline y gitleaks; tarea programada que mantiene activa la base del plan gratuito. Costo de hosting USD 0 por mes más el consumo de OpenAI, frente al costo fijo y el mantenimiento de un PaaS o una VM propia. [CI](../../.github/workflows/ci.yml) · [keep-alive](../../.github/workflows/mantener-db-activa.yml) |
 
 ## 3. Evidencia empírica de silicio
 
@@ -102,7 +102,7 @@ Otras capturas: [consulta de precio derivada](../evidencia/capturas/02_consulta_
 
 ### 3.2 Trazas de terminal y logs de producción
 
-- [Traza HTTP](../evidencia/logs/log_produccion_httpx.txt): llamadas al proveedor con `HTTP/1.1 200 OK`.
+- [Traza HTTP](../evidencia/logs/log_produccion_httpx.txt): respuestas `HTTP/1.1 200 OK` de la API de OpenAI, intercaladas con el evento JSON de cada llamada (mismo `request_id`, nodo, ms y tokens).
 - [Logs JSON de producción](../evidencia/logs/log_produccion_2026-12-03.txt): un evento por nodo con `duracion_ms`, `tokens_in`, `tokens_out` y `costo_usd`.
 - [Payload JSON de una consulta](../evidencia/logs/payload_consulta_CON-20261206-CB5124C0.json) (resultado persistido en `tareas` y su consumo en `uso_llm`): pasos y milisegundos por nodo, clasificación, respuesta citada, fuentes y tokens por llamada. Extracto:
 
@@ -138,7 +138,7 @@ Cuestionario de cierre (1 a 5): progreso visible **5**, comprensión sin saber d
 
 **Mejoras aplicadas el mismo día** y verificadas repitiendo las consultas con servicios reales ([detalle y capturas](../ux/resultados_prueba_usuario.md#mejoras-aplicadas-el-8122026)):
 1. **H2.** Redacción en español sin códigos internos y, para el rol Comercial, un glosario fijo de la jerga (VIH, RS485, mAh…) que no depende del LLM.
-2. **H8 y H9.** El aviso de fuente secundaria o dato ficticio lo pone el código según la ficha de la fuente, y el LLM aporta como máximo dos avisos de seguridad. En T4 se pasó de 5 avisos, uno de ellos falso, a 3 pertinentes.
+2. **H8 y H9.** El aviso de fuente secundaria o dato ficticio lo pone el código según la ficha de la fuente, y el LLM aporta como máximo dos avisos de seguridad. En T4 se pasó de 5 avisos, uno de ellos falso, a 3 pertinentes (desde el 8/12 el corpus vigente es solo oficial; el control sigue en código).
 3. **H8.** Tabla de chequeos de tres columnas, que se lee completa en el ancho del chat, y fragmentos de fuente limpios.
 
 Fuera de la interfaz, la prueba también detectó problemas de calidad del RAG: una tabla de Unitree con símbolos ● y ○ mal interpretada (T5) y una variante de robot no distinguida (T6). Es un único participante, así que los hallazgos son cualitativos. Los juicios de la tabla corresponden a la prueba original y sin una nueva prueba con usuario no se vuelven a juzgar.
@@ -173,7 +173,7 @@ Un autor y dos agentes de IA con roles separados. **Claude Code** fue el agente 
 4. **Integración:** merge a `main`, CI con tests y gitleaks, despliegue automático y una fila en el [registro](../cowork/REGISTRO.md).
 5. **Uso real:** lo que aparece al usar la app publicada vuelve al paso 1.
 
-**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12). **En números:** 118 commits progresivos con coautoría de la IA declarada, 49 entradas en el registro de co-work, 300 tests offline y 18 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
+**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12) → corpus solo oficial, IA local y revisión de interfaz (7–9/12). **En números (al 9/12):** 150 commits progresivos con coautoría de la IA declarada, 63 entradas en el registro de co-work, 357 tests offline y 17 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
 
 ### 6.2 Herramientas de IA utilizadas
 
@@ -194,7 +194,7 @@ Reglas fijas versionadas en el repositorio para que la IA trabaje siempre con el
 | [`CLAUDE.md`](../../CLAUDE.md) del proyecto | El LLM no decide compatibilidad, permisos ni aprobaciones; solo datos públicos o sintéticos; secretos fuera del repo; formato de commits y registro | Todas las sesiones de Claude Code |
 | [`arquitecto`](../../.claude/agents/arquitecto.md) | Grafo, contratos, esquema y diagramas contrastados con el código | Diagramas generados desde el código |
 | [`auditor-seguridad`](../../.claude/agents/auditor-seguridad.md) | Inyección, secretos, fuga de datos y abuso de cuota, cada mitigación con su test | Auditoría previa al despliegue: 18 hallazgos |
-| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos con datos sintéticos marcados | Inventario: hoy 49 fuentes oficiales |
+| [`investigador-fuentes`](../../.claude/agents/investigador-fuentes.md) | Solo documentación pública verificada; vacíos con datos sintéticos marcados (regla de la etapa inicial; los sintéticos se retiraron el 8/12) | Inventario: hoy 49 fuentes oficiales |
 | Reglas comunes de Codex | Rama propia, sin secretos ni red, sin commits, tests offline y reporte de lo no probado | Todas las tareas de Codex |
 | `developing-with-streamlit` y 3 skills de interfaz | Tema nativo sin CSS, WCAG y gráficos | Modo oscuro y 7 hallazgos (sección 4) |
 
@@ -240,9 +240,9 @@ Ensayo medido sobre el clasificador A1: mismo prompt y contrato Pydantic, 40 con
 | llama3.2:3b (local) | 33/40 | 1/3 | 7,9 s | USD 0 |
 | qwen3-vl:2b (local) | timeout en 11 de 14 | — | > 180 s | USD 0 |
 
-**1. Sustitución de componentes.** El clasificador A1 es sustituible y quedó implementado como opción (`CLASIFICADOR_PROVEEDOR=ollama`): si Ollama falla o tarda, la consulta pasa sola a la nube, y una barrera en código fuerza la ruta de precio ante señales explícitas, que era el error típico del modelo chico. Probado de punta a punta: A1 local tarda 3,7 s con el modelo cargado y 13,1 s en frío. Los embeddings también se midieron con modelos locales ([evaluación](../ia-local/embeddings_locales.md#interpretación)): **bge-m3** (multilingüe) encuentra el fragmento correcto en 29 de 30 consultas en modo híbrido, frente a 30/30 de OpenAI (medido el 7/12 con el corpus y el dataset de ese momento), y en vector solo ordena casi igual (MRR 0,77 contra 0,80); nomic-embed-text, entrenado en inglés, cae a MRR 0,49. Migrar exige una columna `vector(1024)`, reindexar (≈ 6 min en CPU) y un servidor con Ollama: el ahorro es despreciable y el motivo sería la soberanía de documentos confidenciales; la extracción eléctrica (A4) y la redacción con citas siguen en la nube hasta validar alternativas.
+**1. Sustitución de componentes.** El clasificador A1 es sustituible y quedó implementado como opción (`CLASIFICADOR_PROVEEDOR=ollama`): si Ollama falla o tarda, la consulta pasa sola a la nube, y una barrera en código fuerza la ruta de precio ante señales explícitas, que era el error típico del modelo chico. Probado de punta a punta: A1 local tarda 3,7 s con el modelo cargado y 13,1 s en frío. Los embeddings también se midieron con modelos locales ([evaluación](../ia-local/embeddings_locales.md#interpretación)): **bge-m3** (multilingüe) encuentra el fragmento correcto en 29 de 30 consultas en modo híbrido, frente a 30/30 de OpenAI (6/12, corpus de 429 fragmentos), y en vector solo ordena casi igual (MRR 0,77 contra 0,80); nomic-embed-text, entrenado en inglés, cae a MRR 0,49. Migrar exige una columna `vector(1024)`, reindexar (≈ 6 min en CPU) y un servidor con Ollama: el ahorro es despreciable y el motivo sería la soberanía de documentos confidenciales; la extracción eléctrica (A4) y la redacción con citas siguen en la nube hasta validar alternativas.
 
-**2. Aporte al negocio.** A1 es solo ≈ 15–18 % del costo de una consulta, así que el ahorro directo es chico. El valor está en la continuidad (enrutamiento y respuestas fijas sin Internet), la soberanía de datos (si se cargaran fichas internas de clientes o márgenes, la clasificación no las sacaría de la empresa) y un costo predecible sobre hardware existente.
+**2. Aporte al negocio.** A1 es solo ≈ 15–18 % del costo de una consulta, así que el ahorro directo es chico. El valor está en la continuidad (enrutamiento local si falla la API), la soberanía de datos (si se cargaran fichas internas de clientes o márgenes, la clasificación no las sacaría de la empresa) y un costo predecible sobre hardware existente.
 
 **3. Transformación profesional.** Dimensionar antes de elegir: memoria ≈ parámetros × bits de cuantización + caché KV que crece con el contexto. Con Q4_K_M, 3 mil millones de parámetros ocupan ≈ 2,0–2,4 GiB en lugar de ≈ 6 GiB en FP16. La latencia se separa en carga en frío (9,8–27,9 s), lectura del prompt y generación (≈ 10 tokens/s en CPU). A1 usa ≈ 420 tokens de entrada; el redactor, hasta ≈ 5.900, que en CPU llevaría varios segundos solo de lectura.
 
@@ -259,17 +259,17 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 | Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
 |---|---|---|---|---|
-| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública verificada sin cuenta, 119 commits progresivos (al 8/12), CI en verde. Salvedad: en el plan gratuito puede estar en hibernación y tardar 1-3 min en despertar |
-| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas generados desde el código (componentes, grafo, 3 de secuencia y entidad-relación), tabla de stack frente a alternativas y ADRs |
-| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial. Las mejoras se aplicaron y verificaron con servicios reales el mismo día. Límite: un solo participante y sin nueva prueba posterior |
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública con usuarios demo (verificada el 9/12), 150 commits progresivos, CI en verde. Salvedad: puede hibernar y tardar 1-3 min en despertar |
+| Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas contrastados con el código, tabla de stack frente a alternativas y ADRs |
+| Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial. Límite: un solo participante |
 | Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |
 | Ciberseguridad y riesgos OWASP | 10 % | Log de mínimo 4 riesgos mitigados en código | [Sección 5](#5-log-de-ciberseguridad-owasp) | Cumplido: 7 riesgos mitigados en código, cada uno con tests. Pendiente como mejora: rol de base de datos de mínimo privilegio |
 
 ### Estado final del despliegue
 
-- **Producción:** https://atciu-cygnus.streamlit.app en Streamlit Community Cloud, desplegada automáticamente desde `main`. Acceso público verificado sin cuenta el 6/12/2026.
+- **Producción:** https://atciu-cygnus.streamlit.app en Streamlit Community Cloud, desplegada automáticamente desde `main`. Verificada con los usuarios demo el 9/12/2026.
 - **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
-- **Calidad:** CI en GitHub Actions con 300 tests offline y gitleaks en cada push, más 18 tests de integración corridos contra la base real.
+- **Calidad:** CI en GitHub Actions con 357 tests offline y gitleaks en cada push, más 17 tests de integración corridos contra la base real.
 - **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas se entregan por el campus y se rotan después de la nota.
 
 ### Conclusiones

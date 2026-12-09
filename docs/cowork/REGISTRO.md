@@ -70,3 +70,4 @@ Se completa durante el desarrollo, no al final. Cada entrada: fecha, herramienta
 ## Notas para la reflexión final
 - ¿Qué hubiera demorado el triple sin IA?
 - ¿Qué fallo grave tuvo que corregir el programador?
+| 2026-12-09 | Codex + Claude Code | Auditoría del informe contra la consigna antes de exportar la versión final | Codex (solo lectura) cruzó el PDF con la consigna, la guía y los respaldos del repo: 13 hallazgos. Claude verificó cada uno contra el código, las mediciones y la captura del panel | Se corrigieron: resumen con el 30/30 histórico (ahora 25/26 del corpus vigente), S01–S02 retirados todavía en el diagrama de componentes, concurrencia atribuida a 8 hilos (eran 32 consultas en 4 niveles), costo distinto al del panel, fecha del benchmark local (6/12, no 7/12), cifras de commits y tests de distintos cortes, matriz que decía "sin cuenta". Se descartó quitar el nombre del pie de página (es identificación) | este commit |
