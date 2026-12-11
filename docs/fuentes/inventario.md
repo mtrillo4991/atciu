@@ -4,7 +4,9 @@
 
 > **Aclaración sobre F08–F11 (componentes).** El B2 no tiene indicadores LED que muestren su FSM; UC-01 trata de agregar un indicador **externo**. Los componentes F08–F11 **no provienen de documentación del B2**: Claude Code los propuso como candidatos plausibles (tira direccionable, level shifter, convertidor DC-DC y baliza industrial) para que el corpus tenga datasheets reales sobre los cuales evaluar compatibilidad. Ingeniería no los validó y pueden reemplazarse por los componentes realmente investigados en UC-01.
 
-## 1. Tabla de fuentes
+Al 9/12/2026, el corpus consultable reúne **49 fuentes oficiales y 787 fragmentos**. F04/F05 y S01/S02 se retiraron el 8/12/2026.
+
+## 1. Tabla inicial de fuentes (histórica, 1/12/2026)
 
 | ID | Documento | URL directa | Tipo | Caso de uso | Datos útiles concretos que contiene | ¿Acceso público verificado? | Observaciones |
 |---|---|---|---|---|---|---|---|
@@ -42,7 +44,7 @@
 7. **Política comercial del distribuidor**: precios locales, plazos, stock, garantía extendida, descuentos y margen. Por definición no es información pública.
 8. **Datasheet de WS2812B en el sitio de Worldsemi**: no hay descarga directa, por eso se usa la copia de DigiKey (F08).
 
-## 3. Propuesta de datos sintéticos (marcados como ficticios)
+## 3. Propuesta histórica de datos sintéticos (anterior al 8/12/2026)
 
 Todo dato inventado debe llevar `"origen": "SINTETICO"` y un aviso visible (por ejemplo `[DATO FICTICIO - NO USAR EN CAMPO]`) en el documento y en los metadatos del chunk, para que el RAG lo cite como tal.
 
@@ -119,11 +121,11 @@ Datos de M01 (fuente primaria de Unitree):
 - 12 V: **10 A en total**, compartidos además con el procesador abdominal del B2.
 - 24 V y 12 V: fusible lento de 15 A (actúa una sola vez) y protección contra sobrecorriente que se dispara a 24 A y se restablece a 16 A. Son umbrales de protección, **no corriente disponible**.
 
-## 6. Cambios del 2/12/2026 tras la revisión humana
+## 6. Cambios históricos del 2/12/2026 tras la revisión humana
 
 - **Precios retirados:** ATCIU responde consultas técnicas. S01 pasó a ser una guía técnica para el área comercial, sin precios, stock ni plazos, y S03 (costos y márgenes) se eliminó. Las versiones anteriores de S01 se conservan como historial no vigente.
 - **El valor sintético de "3 A por puerto de 12 V" se eliminó** porque contradice la fuente oficial M01.
-- **Fuentes secundarias (F04, F05):** se mantienen como complemento (pinout, advertencia de la E-Stop), marcadas como secundarias.
+- **Fuentes secundarias (F04, F05):** se mantuvieron como complemento (pinout, advertencia de la E-Stop) hasta su retiro el 8/12/2026.
 
 ### Guías de desarrollo por modelo (M03–M20, 8/12/2026)
 

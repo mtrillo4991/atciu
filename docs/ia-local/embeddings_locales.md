@@ -38,7 +38,7 @@ Fecha UTC · 20261206T192928.525195Z. Rol · ingenieria.
 Etiquetas inválidas · ninguna.
 Tokens de OpenAI · 1369.
 
-El benchmark usa el corpus vigente visible para ingeniería y el filtro de
+El benchmark del 6/12/2026 usó el corpus que entonces estaba vigente y era visible para ingeniería y el filtro de
 variantes de producción. Combina hasta 30 candidatos vectoriales y 30 de
 texto completo con RRF (k=60) y evalúa los primeros 10. El coseno se calcula
 sobre todo el corpus elegible, con NumPy si está disponible o con Python puro.
@@ -69,10 +69,10 @@ Corrida del 6/12/2026 en la misma notebook (CPU, sin GPU), con las 30 consultas 
 | Solo vector **bge-m3** local | 28/30 | **27/30** | 0,77 | 6 min | 1,2 GB |
 | Solo vector nomic-embed-text local | 26/30 | 18/30 | 0,49 | 2,3 min | 0,27 GB |
 
-1. **bge-m3 puede reemplazar a OpenAI en los embeddings con una pérdida chica.** En modo híbrido encuentra el fragmento correcto en 29 de 30 consultas (OpenAI: 30/30) y en vector solo ordena casi igual (MRR 0,77 contra 0,80); acierta todas las consultas de código exacto y todas las parafraseadas en el top 10. Es multilingüe, lo que importa porque las consultas mezclan español e inglés.
+1. **En la corrida del 6/12/2026, bge-m3 quedó cerca de OpenAI.** En modo híbrido encontró el fragmento correcto en 29 de 30 consultas (OpenAI: 30/30) y en modo solo vector obtuvo un MRR de 0,77 frente a 0,80 de OpenAI. Acertó todas las consultas de código exacto y todas las parafraseadas en el top 10. Es multilingüe, lo que importa porque las consultas mezclan español e inglés.
 2. **nomic-embed-text no alcanza.** Es un modelo entrenado sobre todo en inglés: en vector solo cae a MRR 0,49 y pierde paráfrasis. Más liviano y rápido de indexar, pero peor.
 3. **El ahorro de costo es despreciable; el valor es la soberanía.** Embeber las 35 consultas con OpenAI costó USD 0,00003 y reindexar todo el corpus cuesta centavos. Migrar solo tiene sentido si los documentos indexados fueran confidenciales (fichas internas de Cygnus) y no pudieran salir de la empresa: en ese caso bge-m3 es la opción.
-4. **Costo de migrar.** Cambia la dimensión (1024 en lugar de 1536): habría que crear una columna `vector(1024)`, reindexar los 429 fragmentos (≈ 6 min en esta CPU, más con un corpus mayor), cambiar el vectorizador de consultas al mismo tiempo y validar con esta misma evaluación antes del cambio. En Streamlit Community Cloud no hay Ollama: haría falta un servidor propio.
+4. **Costo de migrar.** Cambia la dimensión (1024 en lugar de 1536): habría que crear una columna `vector(1024)`, reindexar el corpus (≈ 6 min en esa CPU para los 429 fragmentos del 6/12/2026), cambiar el vectorizador de consultas al mismo tiempo y validar con esta misma evaluación antes del cambio. En Streamlit Community Cloud no hay Ollama: haría falta un servidor propio.
 5. **Límites.** 30 consultas es una muestra chica; la latencia por consulta de esta tabla no es comparable entre proveedores (la de OpenAI está amortizada en un lote y la híbrida incluye la consulta de texto a la base desde Argentina).
 
 ## Ejecución
