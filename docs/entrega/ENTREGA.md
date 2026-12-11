@@ -7,7 +7,7 @@
 | Campo de la ficha técnica | Especificación |
 |---|---|
 | Nombre del proyecto | ATCIU — Asistente técnico-comercial y de integración Unitree |
-| Participante y roles | **Martín Trillo** (trabajo individual): negocio y dominio, backend, datos, UX/UI, IA y despliegue, en co-work con Claude Code (agente principal) y Codex (secundario) |
+| Participante y roles | **Martín Trillo** (trabajo individual): Negocio, Lógica, Datos, UX y Cómputo (despliegue e IA), en co-work con Claude Code (agente principal) y Codex (secundario) |
 | Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico |
 | Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina); caso académico con documentación pública oficial |
 
@@ -15,8 +15,8 @@
 
 | Recurso | URL / enlace directo | Criterio de auditoría docente |
 |---|---|---|
-| Repositorio de código (GitHub) | https://github.com/mtrillo4991/atciu · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
-| Aplicación en vivo (Producción) | https://atciu-cygnus.streamlit.app | Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **las contraseñas se entregan por canal privado**. Consultas sugeridas en la [guía para el corrector](../../README.md#para-el-corrector) |
+| Repositorio de código (GitHub) | <https://github.com/mtrillo4991/atciu> · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
+| Aplicación en vivo (Producción) | <https://atciu-cygnus.streamlit.app> | Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **las contraseñas se entregan por canal privado**. Consultas sugeridas en la [guía para el corrector](../../README.md#para-el-corrector) |
 | Video demo (opcional) | — | No se adjunta: la app está en línea |
 | Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia; trazas con HTTP 200, ms y tokens |
 
@@ -267,7 +267,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 ### Estado final del despliegue
 
-- **Producción:** https://atciu-cygnus.streamlit.app en Streamlit Community Cloud, desplegada automáticamente desde `main`. Verificada con los usuarios demo el 9/12/2026.
+- **Producción:** <https://atciu-cygnus.streamlit.app> en Streamlit Community Cloud, desplegada automáticamente desde `main`. Verificada con los usuarios demo el 9/12/2026.
 - **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
 - **Calidad:** CI en GitHub Actions con 357 tests offline y gitleaks en cada push, más 17 tests de integración corridos contra la base real.
 - **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas se entregan por el campus y se rotan después de la nota.

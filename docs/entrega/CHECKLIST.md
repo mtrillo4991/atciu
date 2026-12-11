@@ -28,7 +28,7 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Sección 3.2 · Payloads JSON recibidos | cumplido | [Payload persistido de una consulta real con su consumo](../evidencia/logs/payload_consulta_CON-20261206-CB5124C0.json), con extracto en la sección 3.2 |
 | Sección 4 · Prueba con usuario real y resultados | cumplido | Prueba del 8/12/2026 con un usuario del perfil Comercial: [resultados, tiempos, cuestionario y capturas](../ux/resultados_prueba_usuario.md). |
 | Sección 4 · Evaluar y respaldar al menos cinco heurísticas de Nielsen | cumplido | [Seis heurísticas](ENTREGA.md#4-evaluación-uxui-y-heurísticas-de-nielsen) juzgadas con evidencia de la prueba: 3 Sí, 2 Parcial y H2 No para el rol Comercial; hallazgos priorizados. |
-| Sección 5 · Log con mínimo cuatro riesgos mitigados en código, tipo y medida | cumplido | 7 riesgos con medida en código (incluida la privacidad) y enlace al archivo. [Log](ENTREGA.md#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final). No hay cuota por IP ni anonimización de entradas: la cuota es por usuario autenticado y el corpus es público o sintético |
+| Sección 5 · Log con mínimo cuatro riesgos mitigados en código, tipo y medida | cumplido | 7 riesgos con medida en código (incluida la privacidad) y enlace al archivo. [Log](ENTREGA.md#5-log-de-ciberseguridad-owasp) · [Mapa y tests](../seguridad/revision-pre-deploy.md#mapa-owasp-final). La cuota es por usuario autenticado (no por IP); emails, teléfonos y documentos se enmascaran antes de llamar a OpenAI y de persistir y el corpus vigente es solo documentación oficial pública (desde el 8/12) |
 | Sección 6 · Tabla de herramientas realmente usadas, uso y evaluación crítica | cumplido | [Tabla](ENTREGA.md#6-registro-crítico-de-co-work-en-el-desarrollo) · [Equipos, aportes y fallos](../cowork/seccion6_herramientas.md) · [Registro](../cowork/REGISTRO.md) |
 | Sección 6 · Un párrafo personal sobre qué parte habría demorado el triple y en qué fallo grave tuvo que intervenir el programador | cumplido | [Reflexión de Martín](ENTREGA.md#reflexión-obligatoria-de-co-work) (206 palabras), contrastada con el [registro](../cowork/REGISTRO.md) |
 | Sección 7 · Sustitución de llamadas en nube por IA local y costo por token | cumplido | [Análisis de A1 y embeddings](../ia-local/analisis.md#1-qué-componentes-de-la-nube-se-pueden-sustituir); embeddings locales medidos (bge-m3: 29/30 frente a 30/30 de OpenAI, corpus del 7/12) en la [evaluación](../ia-local/embeddings_locales.md) |
@@ -54,10 +54,13 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | A1 local con Ollama | cumplido | Opción con respaldo y barrera de precio, probada de punta a punta. [Análisis](../ia-local/analisis.md) |
 | Panel de uso | cumplido | Capturas 07a–07c en producción. [Evidencia](../evidencia/README.md) |
 
-## Pendientes para el PDF
+## Pendientes para la entrega
 
-| Tarea | Responsable |
-|---|---|
-| Prueba con usuario real y tabla de Nielsen (sección 4) | Martín (prueba) + Claude (tabla) |
-| Rotar las contraseñas demo y enviarlas por canal privado | Martín |
-| Exportar a PDF con enlaces absolutos a GitHub | Claude |
+| Tarea | Responsable | Estado |
+|---|---|---|
+| Prueba con usuario real y tabla de Nielsen (sección 4) | Martín + Claude | cumplido (8/12) |
+| Exportar a PDF con enlaces absolutos a GitHub y verificarlos | Claude | cumplido (11/12): 0 enlaces rotos |
+| Rotar las contraseñas demo, probar los 3 roles en incógnito y enviarlas por canal privado | Martín | pendiente |
+| Congelar el código (18/12), taggear el commit entregado y anotar el SHA | Claude | pendiente |
+| Despertar la app el día anterior y hacer una consulta de humo por rol | Martín + Claude | pendiente |
+| Subir al campus solo el PDF (sin .zip) | Martín | pendiente |
