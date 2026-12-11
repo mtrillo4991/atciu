@@ -3,7 +3,11 @@
 Plataforma interna (caso académico) para el Área de Robótica de Cygnus Electronics: consultas técnico-comerciales con RAG y citas verificables, y evaluación preliminar de integraciones de hardware con reglas determinísticas y aprobación humana.
 
 > Trabajo de fin de ciclo — UTN FRBA, Inteligencia Artificial para Programadores, Entrega 2 (Nivel 2: Co-Work).
-> Este repositorio usa **solo documentación pública oficial (Unitree y fabricantes de componentes)**: no contiene información confidencial de Cygnus Electronics.
+> Desde el 8/12/2026, el corpus consultable contiene solo documentación pública oficial de Unitree y de fabricantes de componentes. El repositorio no contiene información confidencial de Cygnus Electronics.
+
+Al 9/12/2026, el corpus reúne **49 fuentes oficiales y 787 fragmentos**. En la [evaluación RAG vigente](docs/evaluacion-rag/resumen.md), la búsqueda híbrida recuperó el fragmento esperado en **25/26 consultas entre los 10 primeros resultados** (hit@1 0,58), igual que solo vector (hit@1 0,85). Solo texto obtuvo 21/26. Como antecedente, la híbrida obtuvo 30/30 el 6/12/2026 con el corpus anterior.
+
+Al mismo corte se registraron **357 tests offline y 17 de integración**.
 
 | Recurso | Enlace |
 |---|---|

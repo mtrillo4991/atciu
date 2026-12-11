@@ -44,6 +44,8 @@ La regla de fondo: **la IA propone y produce; el código y las personas deciden.
 
 **En números (al 6/12/2026):** 115 commits progresivos, todos los que no son merge con coautoría declarada de Claude (105) · 9 ramas de Codex integradas · 49 entradas en el registro de co-work · 300 tests offline y 18 de integración · más de 20 ejecuciones de CI.
 
+**Al 9/12/2026:** 150 commits, 63 entradas en el registro, 357 tests offline y 17 de integración.
+
 ## 4. Evidencia del proceso
 
 ### 4.1 Historial de commits
@@ -92,7 +94,7 @@ Ningún error grave lo encontró un test simulado. Salieron de tres fuentes: pru
 - **Solo lectura por defecto:** las revisiones de Codex son de solo lectura; para escribir necesita una tarea autorizada y acotada.
 - **Planes aprobados:** los cambios grandes empiezan con un plan aprobado antes de tocar código.
 - **Acciones visibles:** cada push se anuncia y antes de borrar algo se muestra la lista.
-- **Datos limpios:** solo documentación pública y datos sintéticos marcados como ficticios; nada confidencial de Cygnus en el repositorio público.
+- **Datos limpios:** desde el 8/12/2026, el corpus consultable contiene solo documentación pública oficial. Los datos sintéticos de la etapa inicial se retiraron en esa fecha. El repositorio público no contiene información confidencial de Cygnus.
 - **Límite de iteraciones:** como máximo 2 rondas automáticas de revisión y corrección por tarea; sin delegación recursiva entre agentes.
 
 ## 7. La relación con la IA

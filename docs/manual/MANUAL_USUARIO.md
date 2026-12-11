@@ -25,11 +25,11 @@ ATCIU es un chat interno: le escribís una pregunta sobre los robots Unitree y t
 
 | Rol | Consultas | Revisiones pendientes | Uso y costos |
 |---|---|---|---|
-| Comercial | Documentación pública e interna comercial | — | — |
-| Ingeniería | Además, documentación interna técnica | Aprueba o rechaza informes de integración de otras personas | — |
-| Administración | Solo documentación pública | — | Ve consumo, costos, latencia y bloqueos |
+| Comercial | Documentación pública oficial | — | — |
+| Ingeniería | Documentación pública oficial | Aprueba o rechaza informes de integración de otras personas | — |
+| Administración | Documentación pública oficial | — | Ve consumo, costos, latencia y bloqueos |
 
-Los permisos se controlan en el código y en la base de datos, no por instrucciones a la IA.
+El 8/12/2026 se retiraron las guías internas sintéticas. Los permisos por nivel de acceso se siguen aplicando en el código y en la base de datos.
 
 ## 2. Primeros pasos
 
@@ -106,8 +106,6 @@ En la barra lateral, elegí **Uso y costos**. Muestra los últimos 14 días:
 - bloqueos de la protección de entrada (inyección, cuota, presupuesto).
 
 ![Panel de uso y costos](../evidencia/capturas/07a_panel_uso_costos.png)
-
-El rol de administración gestiona la plataforma, pero no accede a la documentación interna comercial ni técnica.
 
 ## 7. Problemas frecuentes
 

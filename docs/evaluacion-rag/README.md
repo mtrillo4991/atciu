@@ -72,17 +72,39 @@ la obtención de embeddings, la evaluación se interrumpe.
 
 ## Resultados contra la base real
 
+La [corrida vigente del 9/12/2026](resumen.md) se realizó con 49 fuentes
+oficiales y 787 fragmentos. Se evaluaron 26 consultas con respuesta y nueve
+sin respuesta, con cero etiquetas inválidas.
+
+| Modo | hit@1 | hit@3 | hit@10 | MRR |
+| --- | --- | --- | --- | --- |
+| **Híbrida (producción)** | 0,58 | 0,73 | **0,96 (25/26)** | 0,70 |
+| Solo texto | 0,42 | 0,54 | 0,81 (21/26) | 0,53 |
+| Solo vector | **0,85** | **0,92** | **0,96 (25/26)** | **0,88** |
+
+La híbrida y solo vector empataron en el top 10. Solo vector recuperó el
+fragmento esperado en el primer puesto con mayor frecuencia.
+
+### Antecedente del 6/12/2026
+
+La corrida anterior usó el corpus previo a los retiros del 8/12/2026, con
+30 consultas con respuesta, cinco sin respuesta y cero etiquetas inválidas.
+Cambió el conjunto de consultas con respuesta entre ambas corridas.
+
 | Modo | hit@1 | hit@3 | hit@10 | MRR |
 | --- | --- | --- | --- | --- |
 | **Híbrida (producción)** | 0,53 | 0,70 | **1,00 (30/30)** | 0,67 |
 | Solo texto | 0,37 | 0,63 | 0,83 (25/30) | 0,53 |
 | Solo vector | **0,70** | **0,87** | 0,97 (29/30) | **0,80** |
 
-Corrida del 6/12/2026 contra la base real (rol ingeniería, 30 consultas con respuesta y 5 sin respuesta, 0 etiquetas inválidas, USD 0,00003 en embeddings). Desglose completo en [resumen.md](resumen.md).
+En esa corrida, la híbrida recuperó el fragmento esperado en más consultas
+dentro del top 10 y solo vector lo ubicó primero con mayor frecuencia. Los
+tres modos acertaron las cuatro consultas de código exacto. Solo texto falló
+las tres paráfrasis y solo vector acertó las tres. El mayor puntaje RRF de
+las consultas sin respuesta (≈ 0,030–0,033) coincidió con el rango observado
+en consultas con respuesta. El evaluador A2 usa el contenido de los
+fragmentos para determinar si hay evidencia suficiente.
 
-**Lectura.**
-1. **En el corte que usa producción, la híbrida es la mejor.** El nodo `recuperar` entrega los 10 primeros fragmentos al evaluador y al redactor: la híbrida trae el fragmento correcto en las 30 consultas, el vector en 29 y el texto en 25. El texto completo falla en las 3 paráfrasis (0/3) y el vector no falla en ninguna; con código exacto los tres modos aciertan. Es la justificación medida de combinar ambos.
-2. **Para ordenar, la híbrida es peor que el vector solo** (hit@1 0,53 contra 0,70; MRR 0,67 contra 0,80). La consulta de texto completo es un OR de términos y la fusión RRF da el mismo peso a ambos rankings, así que fragmentos que solo comparten palabras suben a los primeros puestos. Hoy no cambia la respuesta (el redactor ve los 10), pero importaría si se redujera k para bajar tokens. Mejoras posibles, no aplicadas: RRF ponderado a favor del vector o `websearch_to_tsquery` con AND.
-3. **El puntaje RRF no sirve como umbral de "sin evidencia".** Depende solo de las posiciones: las consultas sin respuesta obtienen puntajes (≈ 0,030–0,033) iguales a los de las que sí tienen respuesta. Por eso esa decisión la toma el evaluador A2 leyendo los fragmentos, no un umbral numérico.
-
-**Límites.** 30 consultas es una muestra chica; las consultas y las palabras clave en inglés las redactó Codex (no salen del clasificador A1 real) y las frases esperadas se tomaron del texto indexado, lo que puede favorecer al texto completo en las consultas no parafraseadas.
+Las consultas y las palabras clave en inglés se prepararon para la
+evaluación. Las frases esperadas se tomaron del texto indexado, lo que
+puede favorecer a la búsqueda textual.

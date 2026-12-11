@@ -11,7 +11,7 @@ No implementar GraphRAG en el MVP. Las relaciones críticas (variante → interf
 
 ## Motivos
 1. **Confiabilidad.** Un grafo extraído por un LLM puede contener relaciones inventadas o mal interpretadas. Durante la ingesta, un agente ya interpretó "Surge current protection: 20A" como corriente disponible (ver registro de co-work). La Entrega 1 prohíbe que la compatibilidad dependa de inferencias del LLM.
-2. **Tamaño del corpus.** Al decidir eran unos 200 fragmentos; tras sumar los SDK, el 6/12/2026 hay 648 fragmentos (429 vigentes, 29 documentos, ≈ 12 MB). Sigue siendo un corpus chico con preguntas puntuales. GraphRAG rinde en corpus grandes y con preguntas globales.
+2. **Tamaño del corpus.** Al decidir eran unos 200 fragmentos; tras sumar los SDK, el 6/12/2026 se registraron 648 fragmentos (429 vigentes, 29 documentos, ≈ 12 MB). Al 9/12/2026, el corpus consultable reúne 787 fragmentos de 49 fuentes oficiales. Sigue siendo un corpus chico con preguntas puntuales. GraphRAG rinde en corpus grandes y con preguntas globales.
 3. **Infraestructura.** Apache AGE (grafos con Cypher en Postgres) no está disponible en Supabase. Usar Neo4j agregaría otro servicio, otros secretos y otro punto de falla.
 4. **Plazo.** La entrega es el 7/12. El tiempo se prioriza para el despliegue y la evaluación de integración.
 
