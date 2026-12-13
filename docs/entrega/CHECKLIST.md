@@ -61,7 +61,8 @@ Los estados corresponden a la evidencia disponible en este worktree. Las comprob
 | Prueba con usuario real y tabla de Nielsen (sección 4) | Martín + Claude | cumplido (8/12) |
 | Exportar a PDF con enlaces absolutos a GitHub y verificarlos | Claude | cumplido (11/12): 0 enlaces rotos |
 | Rotar las contraseñas demo (una sola vez; fijas hasta después de la nota) y probar los 3 roles en producción | Martín + Claude | cumplido (13/12): login de los 3 roles verificado con Playwright |
-| Exportar el PDF final con `--indice --credenciales` (contraseñas en la Hoja 1 y en `ATCIU_Acceso_Corrector.txt`, fuera del repo) | Claude | pendiente (congelamiento) |
+| Contraseñas demo definitivas (palabra-palabra-NN, fijas hasta la nota) en la Hoja 1 y en `ATCIU_Acceso_Corrector.txt`, fuera del repo | Claude | cumplido (13/12): 3 logins verificados con el .txt |
+| Export final con `--indice --credenciales` y cifras al 18/12 | Claude | pendiente (congelamiento) |
 | Congelar el código (18/12), taggear el commit entregado y anotar el SHA | Claude | pendiente |
 | Despertar la app el día anterior y hacer una consulta de humo por rol | Martín + Claude | pendiente |
 | Subir al campus el PDF y `ATCIU_Acceso_Corrector.txt` (sin .zip) | Martín | pendiente |

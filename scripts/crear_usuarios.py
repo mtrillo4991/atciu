@@ -2,9 +2,11 @@
 
 Contraseñas: variables DEMO_PASS_COMERCIAL / DEMO_PASS_INGENIERIA / DEMO_PASS_ADMIN del .env.
 Si faltan, se generan al azar y se AGREGAN al .env (nunca se imprimen).
+Formato: palabra-palabra-NN (p. ej. "faro-tango-47"), fácil de dictar y de escribir. Con 150 palabras y un
+número de dos dígitos hay ≈ 2 millones de combinaciones; con el bloqueo de 5 intentos fallidos cada 15 minutos,
+adivinarla en línea es inviable.
 """
 import secrets
-import string
 import sys
 from pathlib import Path
 
@@ -22,13 +24,30 @@ USUARIOS = [
 ]
 
 
+PALABRAS = """
+abeto acero agua aguila alba ancla arena arroz astro atlas avena balsa banco barco barro bosque brisa bronce
+bruma cabra cacao cactus caldo calma campo canal canela cardo carta casco cedro cielo cima cobre cofre cometa
+conejo copa coral cuarzo cuerda delta dique dorado duna eco ebano faro fiera flor foca fresno fuego gacela
+galgo gaviota girasol globo granito grillo halcon hielo hierro higo hoja horno indio isla jade jaguar jazmin
+lago lapiz laurel lava leon lima lince llama lobo luna madera mango manta mar marfil mate menta mesa metal
+mirlo molino monte musgo nardo niebla nogal nube nutria oasis ola olivo onda oro oso pampa panda papel pardo
+perla piedra pino planeta plata playa pluma polar pradera puma quena radar rama rayo rio roble roca rosa
+salvia selva sierra sol tango tapir tejo tigre tilo topacio torre trigo trueno tucan tundra uva valle vela
+viento volcan yeso zafiro zorro
+""".split()
+
+
+def generar_clave() -> str:
+    return f"{secrets.choice(PALABRAS)}-{secrets.choice(PALABRAS)}-{secrets.randbelow(90) + 10}"
+
+
 def main() -> None:
     nuevas = []
     with conectar() as conn:
         for username, nombre, rol, var in USUARIOS:
             clave = os.getenv(var)
             if not clave:
-                clave = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
+                clave = generar_clave()
                 nuevas.append(f"{var}={clave}")
             conn.execute(
                 """insert into usuarios (username, nombre, rol, password_hash) values (%s, %s, %s, %s)

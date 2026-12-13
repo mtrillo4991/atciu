@@ -68,11 +68,9 @@ Cada push corre los tests offline y gitleaks; una tarea programada evita que la 
 
 ### 4.4 Trabajo con los agentes
 
-[COMPLETAR captura: Claude Code en VS Code mostrando un plan para aprobar (por ejemplo, el plan de mejoras del 6/12)]
+Claude Code planifica y presenta cada plan para aprobación humana; Codex implementa en un worktree aparte y Claude Code revisa el resultado, lo prueba contra servicios reales y en el navegador, y recién entonces hace el commit con coautoría, el merge y espera el CI.
 
-[COMPLETAR captura: Claude Code lanzando o integrando tareas de Codex (mensajes con `codex-cc task` o el resultado de una tarea)]
-
-[COMPLETAR captura: Claude Code probando contra servicios reales (por ejemplo, la corrida de concurrencia o los tests de integración en verde)]
+![Claude Code integra una tarea de Codex: verificación en el navegador, commit con coautoría, merge y CI](../evidencia/capturas/proceso/p04b_claude_code_codex_recorte.png)
 
 ## 5. Dónde falló la IA y quién lo detectó
 
@@ -100,5 +98,3 @@ Ningún error grave lo encontró un test simulado. Salieron de tres fuentes: pru
 ## 7. La relación con la IA
 
 Según el registro, la IA aportó sobre todo volumen: código con tests, extractores, diagramas, documentación y mediciones repetibles. El criterio quedó del lado humano: qué construir, qué datos son ciertos para un robot real y qué riesgos son aceptables. El patrón que más se repitió es que la IA produce algo que parece correcto y pasa sus propios tests, y el error aparece recién al probarlo de verdad o al mirarlo con conocimiento del dominio.
-
-[COMPLETAR: 2-3 líneas propias sobre cómo cambió la forma de trabajar (sin repetir la reflexión de la sección 6)]
