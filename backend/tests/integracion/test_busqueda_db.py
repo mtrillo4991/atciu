@@ -13,7 +13,7 @@ import secrets  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 
 from app.db.conexion import conectar  # noqa: E402
-from app.rag.busqueda import buscar  # noqa: E402
+from app.rag.busqueda import TIPOS_PANORAMA, buscar, buscar_panorama  # noqa: E402
 
 
 def _embedding_de(fuente_id: str) -> list[float]:
@@ -106,3 +106,20 @@ def test_version_no_aprobada_es_invisible():
             c.execute("delete from documento_chunks where version_id = %s", (vid,))
             c.execute("delete from documento_versiones where id = %s", (vid,))
             c.execute("delete from documentos where id = %s", (doc,))
+
+
+@pytest.mark.parametrize("rol", ["comercial", "ingenieria", "admin"])
+def test_panorama_un_fragmento_de_presentacion_por_documento_de_producto(rol):
+    """Consultas introductorias: cubre varios productos, solo fichas y guías oficiales, sin código ni datasheets."""
+    ev, tokens = buscar_panorama("robot models overview", rol, embedding=_embedding_de("M04"))
+    assert tokens == 0 and len(ev) >= 10
+    assert len({e.fuente_id for e in ev}) == len(ev), "un fragmento por documento"
+    assert {e.nivel_acceso for e in ev} <= PERMITIDOS[rol]
+    with conectar() as c:
+        tipos = {f["tipo"] for f in c.execute(
+            "select distinct d.tipo from documentos d where d.fuente_id = any(%s)", ([e.fuente_id for e in ev],))}
+        ordenes = {f["orden"] for f in c.execute(
+            "select orden from documento_chunks where id = any(%s)", ([e.chunk_id for e in ev],))}
+    assert tipos <= set(TIPOS_PANORAMA) and max(ordenes) <= 2
+    filtrado, _ = buscar_panorama("robot overview", rol, variantes=["G1"], embedding=_embedding_de("M04"))
+    assert filtrado and all(not e.variantes or "G1" in e.variantes for e in filtrado)

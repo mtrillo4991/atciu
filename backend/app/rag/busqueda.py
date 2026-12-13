@@ -18,6 +18,10 @@ from app.security.rbac import niveles_permitidos
 K_CANDIDATOS = 30
 K_RRF = 60  # constante estándar de Reciprocal Rank Fusion
 K_PRODUCCION = 10
+# Fuentes introductorias: páginas oficiales de producto y secciones "About" de las guías de Unitree.
+TIPOS_PANORAMA = ("pagina_web", "captura_manual")
+MAX_DOCUMENTOS_PANORAMA = 25
+ORDEN_MAX_PANORAMA = 2  # presentación, lista de productos o introducción: los primeros fragmentos de cada documento
 MODOS_BUSQUEDA = ("hibrida", "solo_texto", "solo_vector")
 
 
@@ -113,16 +117,57 @@ def buscar(texto: str, rol: str, *, variantes: list[str] | None = None, k: int =
         mejores = sorted(puntajes, key=puntajes.get, reverse=True)[:k]
         if not mejores:
             return [], tokens
-        filas = conn.execute(
-            """select c.id, d.fuente_id, d.titulo, d.url, c.seccion, c.contenido, c.nivel_acceso::text,
-                      d.origen::text, d.es_secundaria, c.variantes
-               from documento_chunks c join documento_versiones v on v.id = c.version_id
-               join documentos d on d.id = v.documento_id
-               where c.id = any(%s) and c.nivel_acceso = any(%s::atciu.nivel_acceso[])""",
-            (mejores, list(niveles_permitidos(rol)))).fetchall()
+        return _hidratar(conn, mejores, rol, puntajes), tokens
+
+
+def _hidratar(conn: Connection, ids: list[int], rol: str, puntajes: dict[int, float]) -> list[Evidencia]:
+    """Trae el contenido de los fragmentos en el orden dado, volviendo a filtrar por nivel de acceso."""
+    filas = conn.execute(
+        """select c.id, d.fuente_id, d.titulo, d.url, c.seccion, c.contenido, c.nivel_acceso::text,
+                  d.origen::text, d.es_secundaria, c.variantes
+           from documento_chunks c join documento_versiones v on v.id = c.version_id
+           join documentos d on d.id = v.documento_id
+           where c.id = any(%s) and c.nivel_acceso = any(%s::atciu.nivel_acceso[])""",
+        (ids, list(niveles_permitidos(rol)))).fetchall()
     por_id = {f["id"]: f for f in filas}
     return [Evidencia(chunk_id=i, fuente_id=por_id[i]["fuente_id"], titulo=por_id[i]["titulo"], url=por_id[i]["url"],
                       seccion=por_id[i]["seccion"], contenido=por_id[i]["contenido"],
                       nivel_acceso=por_id[i]["nivel_acceso"], origen=por_id[i]["origen"],
                       es_secundaria=por_id[i]["es_secundaria"], variantes=por_id[i]["variantes"], score=puntajes[i])
-            for i in mejores if i in por_id], tokens
+            for i in ids if i in por_id]
+
+
+def buscar_panorama(texto: str, rol: str, *, variantes: list[str] | None = None,
+                    max_documentos: int = MAX_DOCUMENTOS_PANORAMA, embedding: list[float] | None = None,
+                    conexion: Connection | None = None) -> tuple[list[Evidencia], int]:
+    """Consultas introductorias: un fragmento de presentación por CADA documento de producto.
+
+    De cada documento se toma, entre sus primeros fragmentos (presentación, lista de productos, introducción),
+    el más afín a la consulta.
+
+    La búsqueda general concentra los resultados en la fuente más parecida (p. ej. un catálogo de modelos
+    3D); para un panorama hace falta cubrir varios productos con su descripción oficial. Mismos filtros de
+    vigencia, rol y variante que `buscar`. Sin embedding, degrada a la búsqueda general.
+    """
+    tokens = 0
+    if embedding is None:
+        try:
+            embedding, tokens = embeber_consulta(texto)
+        except Exception:  # noqa: BLE001 — degradación documentada
+            return buscar(texto, rol, variantes=variantes, k=K_PRODUCCION, usar_embeddings=False, conexion=conexion)
+    params = {"niveles": list(niveles_permitidos(rol)), "variantes": variantes or None,
+              "q": a_pgvector(embedding), "tipos": list(TIPOS_PANORAMA), "lim": max_documentos,
+              "orden_max": ORDEN_MAX_PANORAMA}
+    with (conectar() if conexion is None else nullcontext(conexion)) as conn:
+        filas = conn.execute(
+            f"""select id, distancia from (
+                   select distinct on (v.documento_id) c.id, c.embedding <=> %(q)s::vector as distancia
+                   {FILTRO_FRAGMENTOS}
+                     and c.orden <= %(orden_max)s
+                     and exists (select 1 from documentos d where d.id = v.documento_id and d.tipo = any(%(tipos)s))
+                   order by v.documento_id, distancia) por_documento
+               order by distancia limit %(lim)s""", params).fetchall()
+        if not filas:
+            return [], tokens
+        puntajes = {f["id"]: 1.0 - float(f["distancia"]) for f in filas}
+        return _hidratar(conn, [f["id"] for f in filas], rol, puntajes), tokens

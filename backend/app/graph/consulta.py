@@ -32,7 +32,7 @@ from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
 from app.observability.registro import log_evento
 from app.precios import costo_usd
 from app.presentacion import ETIQUETAS, traducir_codigos
-from app.rag.busqueda import K_PRODUCCION, Evidencia, buscar, texto_busqueda
+from app.rag.busqueda import K_PRODUCCION, Evidencia, buscar, buscar_panorama, texto_busqueda
 from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
 from app.security.autenticacion import validar_sesion
@@ -59,6 +59,7 @@ class Clasificacion(BaseModel):
     intencion: Intencion
     variantes: list[Codigo]
     consulta_busqueda: str = Field(description="palabras clave técnicas en inglés")
+    panorama: bool = Field(description="pide una visión general o introductoria, no un dato puntual")
     motivo: str
 
 
@@ -190,11 +191,20 @@ def respuesta_fija(e: Estado) -> Estado:
     return {"estado": "completed", "respuesta": texto, "advertencias": [], "citas": [], "pasos": [("respuesta_fija", 0)]}
 
 
+def es_panorama(e: Estado) -> bool:
+    """Consulta introductoria sobre productos: se responde con las descripciones oficiales en modo explicativo."""
+    c = e["clasificacion"]
+    return bool(c.get("panorama")) and c["intencion"] in ("comercial_tecnica", "tecnica")
+
+
 def recuperar(e: Estado) -> Estado:
     t0 = time.perf_counter()
     c = e["clasificacion"]
     texto = texto_busqueda(c["consulta_busqueda"], e["consulta"])
-    evidencias, tokens = buscar(texto, e["usuario"]["rol"], variantes=c["variantes"] or None, k=K_PRODUCCION)
+    if es_panorama(e):
+        evidencias, tokens = buscar_panorama(texto, e["usuario"]["rol"], variantes=c["variantes"] or None)
+    else:
+        evidencias, tokens = buscar(texto, e["usuario"]["rol"], variantes=c["variantes"] or None, k=K_PRODUCCION)
     uso = [llm.Uso("recuperar", MODELO_EMBEDDINGS, tokens, 0, costo_usd(MODELO_EMBEDDINGS, tokens), 0)] if tokens else []
     log_evento(evento="recuperacion", request_id=e["request_id"], fragmentos=len(evidencias),
                fuentes=sorted({ev.fuente_id for ev in evidencias}))
@@ -206,6 +216,10 @@ def evaluar_evidencia(e: Estado) -> Estado:
     if not e["evidencias"]:
         return {"evaluacion": {"ids_relevantes": [], "suficiente": False, "faltante": "No se encontraron documentos."},
                 "pasos": _paso("evaluar_evidencia", t0)}
+    if es_panorama(e):
+        # Cada fragmento es la descripción oficial de un producto distinto: todos sirven para el panorama.
+        return {"evaluacion": {"ids_relevantes": [ev.chunk_id for ev in e["evidencias"]], "suficiente": True,
+                               "faltante": ""}, "pasos": _paso("evaluar_evidencia", t0)}
     salida, uso = _estructurado(
         e, "evaluar_evidencia", prompts.EVALUADOR,
         f"<consulta>\n{e['consulta']}\n</consulta>\n\n{prompts.bloque_fragmentos(e['evidencias'])}",
@@ -297,6 +311,8 @@ def redactar(e: Estado) -> Estado:
     sistema = prompts.REDACTOR
     if integracion:
         sistema += prompts.REDACTOR_INTEGRACION
+    elif es_panorama(e):
+        sistema += prompts.REDACTOR_PANORAMA
     if e["usuario"]["rol"] == "comercial":
         sistema += prompts.REDACTOR_COMERCIAL
     salida, uso = _estructurado(

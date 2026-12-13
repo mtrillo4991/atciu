@@ -9,7 +9,7 @@ from app.precios import costo_usd
 
 
 SALIDA = {"intencion": "tecnica", "variantes": ["B2"],
-          "consulta_busqueda": "B2 specs", "motivo": "Consulta técnica."}
+          "consulta_busqueda": "B2 specs", "panorama": False, "motivo": "Consulta técnica."}
 USUARIO = {"id": 1, "username": "prueba", "rol": "comercial"}
 CONSULTA = "¿Qué precisión tiene el B2?"
 

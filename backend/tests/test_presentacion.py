@@ -58,6 +58,12 @@ def test_glosario_en_orden_de_aparicion_sin_repetir_definiciones():
     assert glosario("batería de 9000mAh") == [("mAh", "capacidad de la batería")]
 
 
+def test_glosario_cubre_terminos_del_panorama_de_productos():
+    from app.presentacion import glosario
+    texto = "Tiene 23 grados de libertad, carga útil de 8 kg, protección IP67 y 10 TOPS."
+    assert [t for t, _ in glosario(texto)] == ["grados de libertad", "carga útil", "IP67", "TOPS"]
+
+
 def test_filas_chequeos_fuentes_sin_ids_de_cita_y_fabricante_traducido():
     chequeo = {"regla": "tension_en_rango", "resultado": "data_insufficient", "faltantes": [],
                "parametros": {"componente_min": {"valor": 21.6, "unidad": "V", "fuente": "F11 [c:162]"},

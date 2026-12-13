@@ -42,7 +42,7 @@ def entorno(monkeypatch):
 
 
 USUARIO = {"id": 1, "username": "t", "rol": "comercial"}
-CLASIF = {"intencion": "tecnica", "variantes": ["B2"], "consulta_busqueda": "B2 24V", "motivo": "x"}
+CLASIF = {"intencion": "tecnica", "variantes": ["B2"], "consulta_busqueda": "B2 24V", "panorama": False, "motivo": "x"}
 
 
 def _correr(consulta="¿Qué corriente da el B2?"):
@@ -400,3 +400,28 @@ def test_tope_y_deduplicacion_de_avisos_del_llm_preservan_aviso_parcial(entorno)
         "Evitá cortocircuitos.", "Desenergizá antes de manipular.",
         "Respuesta parcial. Falta en la documentación aprobada: el consumo.",
     ]
+
+
+@pytest.mark.parametrize("intencion,panorama,esperado", [
+    ("comercial_tecnica", True, True), ("tecnica", True, True),
+    ("desarrollo", True, False), ("integracion", True, False), ("comercial_tecnica", False, False),
+])
+def test_panorama_usa_fichas_de_producto_sin_evaluador_y_redaccion_explicativa(
+        entorno, monkeypatch, intencion, panorama, esperado):
+    """Consultas introductorias: un fragmento por producto, todos relevantes y redacción para no técnicos."""
+    respuestas, llamadas = entorno
+    respuestas.update(clasificar={**CLASIF, "intencion": intencion, "panorama": panorama},
+                      evaluar_evidencia={"ids_relevantes": [1], "suficiente": True, "faltante": ""},
+                      redactar={"respuesta": "El Go2 es un robot de cuatro patas [c:1].", "advertencias": []})
+    panoramica = Mock(return_value=([_ev(1, "F01"), _ev(3, "M06")], 0))
+    monkeypatch.setattr(gc, "buscar_panorama", panoramica)
+    llm = Mock(wraps=gc.llm.estructurado)
+    monkeypatch.setattr(gc.llm, "estructurado", llm)
+    salida = _correr("¿Qué robots hay?")
+
+    assert panoramica.called == esperado
+    sistema = next((ll.args[1] for ll in llm.call_args_list if ll.args[0] == "redactar"), "")
+    assert (gc.prompts.REDACTOR_PANORAMA in sistema) == esperado
+    if esperado:
+        assert "evaluar_evidencia" not in llamadas
+        assert salida["evaluacion"]["ids_relevantes"] == [1, 3] and salida["estado"] == "completed"

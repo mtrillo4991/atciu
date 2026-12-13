@@ -124,6 +124,11 @@ GLOSARIO = {
     "GPIO": "pines de entrada y salida de señales",
     "UART": "conexión serie de datos",
     "USB": "conector estándar de datos y alimentación",
+    # Panorama de productos (consultas introductorias):
+    "grados de libertad": "articulaciones que el robot puede mover por separado",
+    "carga útil": "peso que el robot puede llevar encima",
+    "IP67": "protección contra polvo y contra inmersión breve en agua",
+    "TOPS": "capacidad de cálculo para inteligencia artificial",
 }
 # Admite un número pegado antes ("9000mAh"), pero no letras: "CANAL" no es CAN.
 _TERMINO = {t: re.compile(rf"(?<![A-Za-z_-]){re.escape(t)}(?![A-Za-z0-9_-])") for t in GLOSARIO}

@@ -12,7 +12,7 @@ from scripts import benchmark_ia_local as bench
 CASO = {"consulta": "¿Qué corriente entrega la salida de 24 V del B2?",
         "intencion": "tecnica", "variantes": ["B2"]}
 SALIDA = {"intencion": "tecnica", "variantes": ["B2"],
-          "consulta_busqueda": "B2 24 V output current", "motivo": "Pide una especificación."}
+          "consulta_busqueda": "B2 24 V output current", "panorama": False, "motivo": "Pide una especificación."}
 
 
 def test_corpus_balanceado_y_admitido_por_guard():

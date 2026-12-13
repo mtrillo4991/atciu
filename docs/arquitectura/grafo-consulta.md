@@ -35,6 +35,13 @@ flowchart TD
 
 **Proveedor de A1.** Con `CLASIFICADOR_PROVEEDOR=ollama`, `_clasificar_local` intenta `llm_local.py` con el esquema `Clasificacion`. Un timeout, error HTTP, configuración o respuesta inválida activa el respaldo de OpenAI. En ese modo, `_hay_senal_precio` examina el texto original normalizado y, ante señales explícitas como «cuánto cuesta» o «stock», fuerza la intención `precio` si la clasificación devolvió otra. Se aplica también al resultado de OpenAI usado como respaldo. `ruta_intencion` envía `precio` a la respuesta fija existente.
 
+**Modo panorama (13/12/2026).** `Clasificacion.panorama` marca las consultas introductorias («¿qué robots hay?», «¿qué es el G1?»). Si además la intención es `comercial_tecnica` o `tecnica` (`es_panorama`):
+- `recuperar` usa `buscar_panorama`: un fragmento por documento de producto (páginas oficiales y secciones «About» de las guías, tipos `pagina_web` y `captura_manual`), el más afín entre los tres primeros de cada documento, hasta 25 documentos. Mismos filtros SQL de vigencia, rol y variante.
+- `evaluar_evidencia` no llama al LLM: cada fragmento es la presentación de un producto distinto y todos se marcan relevantes.
+- `redactar` agrega `REDACTOR_PANORAMA`: lenguaje para quien no conoce los robots, una línea por familia, sin jerga de desarrollo y hasta 200 palabras. El verificador de citas no cambia.
+
+Motivo: con la búsqueda general, «¿qué versiones de robots hay?» recuperaba el catálogo de modelos 3D para simulación y la respuesta listaba archivos URDF/MJCF.
+
 ### Rutas condicionales exactas
 
 | Función | Origen | Código | Destinos |
