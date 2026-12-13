@@ -65,8 +65,8 @@ T4. Alguien quiere enchufarle una luz de alarma (una baliza "Patlite LR6") al ro
     👀 Observar: tarda unos 15-20 s, ¿qué hace mientras? ¿entiende la tabla y
     "datos insuficientes"? ¿cree que ya está aprobado?                    [CAPTURA]
 
-T5. Empezá de cero, sin la charla anterior en pantalla, y preguntale qué peso tiene el robot Go2.
-    ✔ Éxito: encuentra "Nueva conversación" y obtiene el peso con su fuente.
+T5. Empezá de cero, sin la charla anterior en pantalla, y preguntale cuánto dura la batería del robot Go2 Pro.
+    ✔ Éxito: encuentra "Nueva conversación" y obtiene la autonomía (≈ 1 a 2 horas) con su fuente.
     👀 Observar: ¿encuentra cómo empezar de nuevo? ¿sabe qué escribir sin ejemplos a la vista?
 
 T6. Libre (3 min): preguntale lo que te dé curiosidad sobre robots.
