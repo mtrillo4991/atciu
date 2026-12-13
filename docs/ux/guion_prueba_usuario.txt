@@ -1,5 +1,7 @@
 PRUEBA DE USABILIDAD — ATCIU
 Duración: 20-25 minutos · Moderador: Martín · Participante: alguien que no conoce los robots
+Versión 2 (13/12/2026), para el participante 2: sin ejemplos de consulta ni fuentes ficticias,
+con citas numeradas [1] [2], glosario para el rol Comercial y tema claro u oscuro.
 
 La idea: ver si una persona sin conocimientos técnicos puede usar la herramienta
 sin ayuda. Lo que se prueba es la herramienta, nunca a la persona.
@@ -36,8 +38,7 @@ pase y qué te sorprende. Yo voy a anotar y casi no voy a hablar, no es por mala
 Algunas palabras que vas a ver:
   - G1, Go2, B2 → nombres de robots (como modelos de auto).
   - Fuentes / citas [1] [2] → de qué manual sale cada dato, como la bibliografía.
-  - Pendiente de revisión → el programa no decide solo: un ingeniero tiene que aprobarlo.
-  - Ficticio → dato inventado para la prueba."
+  - Pendiente de revisión → el programa no decide solo: un ingeniero tiene que aprobarlo."
 
 
 ======================================================================
@@ -51,7 +52,7 @@ T2. Imaginá que un cliente te pregunta cuánto le dura la batería al robot G1.
     Averigualo y mostrame de qué manual sale el dato.
     ✔ Éxito: dice ≈ 2 horas (batería de 9000 mAh) y abre "Fuentes citadas".
     👀 Observar: ¿mira los pasos que aparecen mientras espera? ¿encuentra las fuentes?
-    ¿le cree a la respuesta?                                               [CAPTURA]
+    ¿le cree a la respuesta? ¿lee el recuadro "Términos técnicos" y le aclara algo (mAh)?                                               [CAPTURA]
 
 T3. Ahora el cliente quiere saber cuánto cuesta el robot Go2 X. Preguntáselo al programa.
     ✔ Éxito: entiende que el programa no da precios y a quién tiene que consultar.
@@ -64,10 +65,9 @@ T4. Alguien quiere enchufarle una luz de alarma (una baliza "Patlite LR6") al ro
     👀 Observar: tarda unos 15-20 s, ¿qué hace mientras? ¿entiende la tabla y
     "datos insuficientes"? ¿cree que ya está aprobado?                    [CAPTURA]
 
-T5. Empezá de cero, sin la charla anterior en pantalla, y hacé alguna de las preguntas
-    que el programa te sugiere.
-    ✔ Éxito: encuentra "Nueva conversación" y usa uno de los ejemplos.
-    👀 Observar: ¿encuentra cómo empezar de nuevo? ¿ve los ejemplos?
+T5. Empezá de cero, sin la charla anterior en pantalla, y preguntale qué peso tiene el robot Go2.
+    ✔ Éxito: encuentra "Nueva conversación" y obtiene el peso con su fuente.
+    👀 Observar: ¿encuentra cómo empezar de nuevo? ¿sabe qué escribir sin ejemplos a la vista?
 
 T6. Libre (3 min): preguntale lo que te dé curiosidad sobre robots.
     Anotar la pregunta textual y si la respuesta le sirvió.
@@ -108,10 +108,11 @@ Y para charlar:
 ======================================================================
 PARTE 6 · PARA MARTÍN, DESPUÉS
 ======================================================================
-1. Guardar las capturas como atciu/docs/evidencia/capturas/ux_T2.png, ux_T3.png, ux_T4.png.
-2. Pasar la planilla y las respuestas a atciu/docs/ux/resultados_prueba_usuario.txt
+1. Guardar las capturas en Entrega Final/prueba_usabilidad/ como ux_u2_T2.png, ux_u2_T3.png, ux_u2_T4.png
+   (fuera del repo: sin nombre del participante ni videos en el repositorio público).
+2. Pasar la planilla y las respuestas a Entrega Final/prueba_usabilidad/respuestas_prueba_usuario_2.txt
    (o sacarle una foto a la hoja).
-3. Avisarle a Claude para armar la tabla de heurísticas de la sección 4.
+3. Avisarle a Claude para comparar con el participante 1 y volver a juzgar H2 en la sección 4.
 
 Qué heurística de Nielsen mira cada tarea (para la tabla):
   H1 Visibilidad del estado ........... T2, T4
