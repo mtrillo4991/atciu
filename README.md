@@ -11,7 +11,7 @@ Al mismo corte se registraron **357 tests offline y 17 de integración**.
 
 | Recurso | Enlace |
 |---|---|
-| Aplicación en vivo | https://atciu-cygnus.streamlit.app (requiere usuario; credenciales demo por canal privado) |
+| Aplicación en vivo | https://atciu-cygnus.streamlit.app (requiere usuario; las contraseñas demo están en el PDF y en el archivo de acceso entregados en el campus) |
 | Repositorio | https://github.com/mtrillo4991/atciu |
 | Arquitectura y UML | [docs/arquitectura/](docs/arquitectura/) |
 | Revisión de seguridad (OWASP) | [docs/seguridad/revision-pre-deploy.md](docs/seguridad/revision-pre-deploy.md) |
@@ -41,7 +41,7 @@ docs/             Plan, arquitectura, ADR, evidencia, UX, seguridad e IA local
 ## Para el corrector
 
 1. Abrí la aplicación en vivo. Si Streamlit Cloud muestra una pantalla de hibernación, pulsá el botón para despertar la app («Yes, get this app back up!» si aparece en inglés) y esperá hasta que se muestre el login.
-2. Ingresá con las credenciales demo entregadas por canal privado. Cinco intentos fallidos en una ventana de 15 minutos bloquean el acceso para ese usuario hasta que salgan suficientes fallos de la ventana. Recargar o abrir otra pestaña conserva el conteo.
+2. Ingresá con las credenciales demo que figuran en la Hoja 1 del PDF y en `ATCIU_Acceso_Corrector.txt`, entregados en el campus (no se publican en este repositorio público). Cinco intentos fallidos en una ventana de 15 minutos bloquean el acceso para ese usuario hasta que salgan suficientes fallos de la ventana. Recargar o abrir otra pestaña conserva el conteo.
 3. Probá estas consultas y compará el resultado.
 
 | Consulta | Resultado esperado |

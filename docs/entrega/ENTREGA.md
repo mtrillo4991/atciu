@@ -16,7 +16,7 @@
 | Recurso | URL / enlace directo | Criterio de auditoría docente |
 |---|---|---|
 | Repositorio de código (GitHub) | <https://github.com/mtrillo4991/atciu> · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
-| Aplicación en vivo (Producción) | <https://atciu-cygnus.streamlit.app> | Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **las contraseñas se entregan por canal privado**. Consultas sugeridas en la [guía para el corrector](../../README.md#para-el-corrector) |
+| Aplicación en vivo (Producción) | <https://atciu-cygnus.streamlit.app> | <!-- credenciales -->Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **contraseñas en el archivo de acceso adjunto (no se publican en el repo)**<!-- /credenciales -->. [Consultas sugeridas](../../README.md#para-el-corrector) |
 | Video demo (opcional) | — | No se adjunta: la app está en línea |
 | Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia; trazas con HTTP 200, ms y tokens |
 
@@ -270,7 +270,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 - **Producción:** <https://atciu-cygnus.streamlit.app> en Streamlit Community Cloud, desplegada automáticamente desde `main`. Verificada con los usuarios demo el 9/12/2026.
 - **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
 - **Calidad:** CI en GitHub Actions con 357 tests offline y gitleaks en cada push, más 17 tests de integración corridos contra la base real.
-- **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas se entregan por el campus y se rotan después de la nota.
+- **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas están en la Hoja 1 del PDF entregado y en `ATCIU_Acceso_Corrector.txt`, ambos solo en el campus, y se cambian después de la nota.
 
 ### Conclusiones
 

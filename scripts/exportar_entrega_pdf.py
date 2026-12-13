@@ -12,14 +12,19 @@
 - Con `--indice`, agrega antes de la primera sección un índice de títulos (h2 y h3) con su página real
   (dos pasadas: la primera ubica cada título y la segunda escribe los números).
 - Marcadores del PDF generados desde los títulos, y título y autor en las propiedades (si está `pypdf`).
+- Con `--credenciales`, el texto entre `<!-- credenciales -->` y `<!-- /credenciales -->` se reemplaza por las
+  contraseñas demo leídas de `.env` (DEMO_PASS_*) y se escribe al lado del PDF `ATCIU_Acceso_Corrector.txt`.
+  Las contraseñas nunca se imprimen y el PDF no puede quedar dentro del repo (es público).
 
 Uso (requiere los paquetes `markdown` y, opcionalmente, `pypdf`; fuera de requirements.txt porque no los usa la app):
     python scripts/exportar_entrega_pdf.py [salida.pdf] [--origen docs/ruta.md] [--indice] [--pie "texto"]
+                                           [--credenciales]
 """
 import argparse
 import html as html_lib
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -34,6 +39,8 @@ _args.add_argument("--origen", type=Path, default=RAIZ / "docs/entrega/ENTREGA.m
 _args.add_argument("--indice", action="store_true", help="agrega un índice con número de página")
 _args.add_argument("--pie", default="ATCIU · Martín Trillo · UTN FRBA", help="texto del pie de página")
 _args.add_argument("--autor", default="Martín Trillo")
+_args.add_argument("--credenciales", action="store_true",
+                   help="incluye las contraseñas demo de .env (solo para el PDF que se sube al campus)")
 _opciones = _args.parse_args()
 ORIGEN = (RAIZ / _opciones.origen).resolve()
 SALIDA = _opciones.salida
@@ -190,8 +197,59 @@ def propiedades(pdf: Path, titulo: str) -> None:
         escritor.write(f)
 
 
+USUARIOS_DEMO = (("comercial_demo", "Comercial", "DEMO_PASS_COMERCIAL"),
+                 ("ingenieria_demo", "Ingeniería", "DEMO_PASS_INGENIERIA"),
+                 ("admin_demo", "Administración", "DEMO_PASS_ADMIN"))
+APP = "https://atciu-cygnus.streamlit.app"
+
+
+def leer_credenciales(env: Path) -> list[tuple[str, str, str]]:
+    """(usuario, rol, contraseña) desde .env; la última definición de cada variable gana. No imprime valores."""
+    valores = {}
+    for linea in env.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\s*(DEMO_PASS_[A-Z]+)\s*=\s*(.*?)\s*$", linea)
+        if m:
+            valores[m.group(1)] = m.group(2).strip("'\"")
+    faltan = [var for _, _, var in USUARIOS_DEMO if not valores.get(var)]
+    if faltan:
+        sys.exit(f"Faltan en .env: {', '.join(faltan)}")
+    return [(usuario, rol, valores[var]) for usuario, rol, var in USUARIOS_DEMO]
+
+
+def con_credenciales(texto: str, credenciales: list[tuple[str, str, str]]) -> str:
+    linea = "**Usuario / contraseña:** " + " · ".join(f"`{u}` / `{c}`" for u, _, c in credenciales)
+    texto, n = re.subn(r"<!-- credenciales -->.*?<!-- /credenciales -->", lambda _: linea, texto, flags=re.S)
+    if n != 1:
+        sys.exit(f"Se esperaba un bloque <!-- credenciales --> en {ORIGEN.name} y hay {n}")
+    return texto
+
+
+def escribir_acceso(destino: Path, credenciales: list[tuple[str, str, str]]) -> None:
+    cuentas = "\n".join(f"  {rol:<15} usuario: {u:<16} contraseña: {c}" for u, rol, c in credenciales)
+    destino.write_text(f"""ATCIU — Acceso para la corrección (Entrega 2, UTN FRBA)
+
+Aplicación: {APP}
+Repositorio: {REPO}
+
+Cuentas demo (una por rol):
+{cuentas}
+
+- Si aparece una pantalla de hibernación de Streamlit, pulsar «Yes, get this app back up!» y esperar 1-3 minutos.
+- Cinco intentos fallidos en 15 minutos bloquean ese usuario durante 15 minutos: en ese caso, usar otro.
+- Cada usuario tiene un tope diario de gasto en IA; si se alcanza, la app lo informa.
+- Consultas sugeridas: sección «Para el corrector» del README del repositorio.
+- Estas contraseñas son solo para la corrección y se cambian después de la nota.
+""", encoding="utf-8")
+
+
 def main() -> None:
     texto = ORIGEN.read_text(encoding="utf-8")
+    credenciales = None
+    if _opciones.credenciales:
+        if SALIDA.resolve().is_relative_to(RAIZ):
+            sys.exit("Con --credenciales el PDF debe quedar fuera del repo (es público)")
+        credenciales = leer_credenciales(RAIZ / ".env")
+        texto = con_credenciales(texto, credenciales)
     titulo = re.search(r"^# (.+)$", texto, re.M).group(1).strip()
     texto = insertar_diagramas(texto)
     cuerpo = markdown.markdown(texto, extensions=["tables", "fenced_code", "toc"],
@@ -210,6 +268,10 @@ def main() -> None:
     imprimir(cuerpo, SALIDA, titulo)
     propiedades(SALIDA, titulo)
     print(f"PDF: {SALIDA} · {_paginas(SALIDA)} páginas · marcadores pendientes: {pendientes}")
+    if credenciales:
+        acceso = SALIDA.resolve().parent / "ATCIU_Acceso_Corrector.txt"
+        escribir_acceso(acceso, credenciales)
+        print(f"Credenciales incluidas ({len(credenciales)}) en el PDF y en {acceso}")
 
 
 if __name__ == "__main__":
