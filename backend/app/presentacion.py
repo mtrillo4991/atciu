@@ -105,6 +105,32 @@ def filas_chequeos(chequeos: list[dict]) -> list[dict]:
     return filas
 
 
+_VINETA_TIPO = re.compile(r"^- \*\*([^*:]+):\*\*\s*(.*)$")
+
+
+def agrupar_vinetas(texto: str) -> str:
+    """Une las viñetas seguidas con el mismo encabezado ("- **Humanoides:** a" y "- **Humanoides:** b").
+
+    En el panorama de productos el LLM a veces repite el tipo en cada producto; el formato no depende de él.
+    """
+    salida: list[str] = []
+    anterior, blancos = None, []  # encabezado de la última viñeta y líneas vacías aún sin emitir
+    for linea in texto.split("\n"):
+        if not linea.strip():
+            blancos.append(linea)
+            continue
+        m = _VINETA_TIPO.match(linea.strip())
+        encabezado = m.group(1).strip().lower() if m else None
+        if encabezado and encabezado == anterior:
+            salida[-1] = f"{salida[-1].rstrip().rstrip(';')}; {m.group(2).strip()}"
+        else:
+            salida.extend(blancos)
+            salida.append(linea)
+            anterior = encabezado
+        blancos = []
+    return "\n".join(salida + blancos)
+
+
 # Glosario fijo para el rol Comercial: la explicación de la jerga no depende de que el LLM la incluya.
 GLOSARIO = {
     "VIH": "tensión mínima que una entrada lee como 1",

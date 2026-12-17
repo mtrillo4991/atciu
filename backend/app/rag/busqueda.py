@@ -22,6 +22,7 @@ K_PRODUCCION = 10
 TIPOS_PANORAMA = ("pagina_web", "captura_manual")
 MAX_DOCUMENTOS_PANORAMA = 25
 ORDEN_MAX_PANORAMA = 2  # presentación, lista de productos o introducción: los primeros fragmentos de cada documento
+FRAGMENTOS_POR_DOCUMENTO_PANORAMA = 2  # uno solo podía ser un aviso (p. ej. atribución de videos) y no la descripción
 MODOS_BUSQUEDA = ("hibrida", "solo_texto", "solo_vector")
 
 
@@ -140,10 +141,10 @@ def _hidratar(conn: Connection, ids: list[int], rol: str, puntajes: dict[int, fl
 def buscar_panorama(texto: str, rol: str, *, variantes: list[str] | None = None,
                     max_documentos: int = MAX_DOCUMENTOS_PANORAMA, embedding: list[float] | None = None,
                     conexion: Connection | None = None) -> tuple[list[Evidencia], int]:
-    """Consultas introductorias: un fragmento de presentación por CADA documento de producto.
+    """Consultas introductorias: fragmentos de presentación de CADA documento de producto.
 
-    De cada documento se toma, entre sus primeros fragmentos (presentación, lista de productos, introducción),
-    el más afín a la consulta.
+    De cada documento se toman, entre sus primeros fragmentos (presentación, lista de productos, introducción),
+    los dos más afines a la consulta, ordenados por documento.
 
     La búsqueda general concentra los resultados en la fuente más parecida (p. ej. un catálogo de modelos
     3D); para un panorama hace falta cubrir varios productos con su descripción oficial. Mismos filtros de
@@ -157,16 +158,27 @@ def buscar_panorama(texto: str, rol: str, *, variantes: list[str] | None = None,
             return buscar(texto, rol, variantes=variantes, k=K_PRODUCCION, usar_embeddings=False, conexion=conexion)
     params = {"niveles": list(niveles_permitidos(rol)), "variantes": variantes or None,
               "q": a_pgvector(embedding), "tipos": list(TIPOS_PANORAMA), "lim": max_documentos,
-              "orden_max": ORDEN_MAX_PANORAMA}
+              "orden_max": ORDEN_MAX_PANORAMA, "por_doc": FRAGMENTOS_POR_DOCUMENTO_PANORAMA}
     with (conectar() if conexion is None else nullcontext(conexion)) as conn:
         filas = conn.execute(
             f"""select id, distancia from (
-                   select distinct on (v.documento_id) c.id, c.embedding <=> %(q)s::vector as distancia
+                   select c.id, c.orden, v.documento_id, c.embedding <=> %(q)s::vector as distancia,
+                          row_number() over (partition by v.documento_id
+                                             order by c.embedding <=> %(q)s::vector) as puesto,
+                          min(c.embedding <=> %(q)s::vector) over (partition by v.documento_id) as mejor
                    {FILTRO_FRAGMENTOS}
                      and c.orden <= %(orden_max)s
                      and exists (select 1 from documentos d where d.id = v.documento_id and d.tipo = any(%(tipos)s))
-                   order by v.documento_id, distancia) por_documento
-               order by distancia limit %(lim)s""", params).fetchall()
+                   ) por_documento
+               where puesto <= %(por_doc)s
+                 and documento_id in (
+                     select documento_id from (
+                         select v.documento_id, min(c.embedding <=> %(q)s::vector) as m
+                         {FILTRO_FRAGMENTOS}
+                           and c.orden <= %(orden_max)s
+                           and exists (select 1 from documentos d where d.id = v.documento_id and d.tipo = any(%(tipos)s))
+                         group by v.documento_id order by m limit %(lim)s) mejores)
+               order by mejor, documento_id, orden""", params).fetchall()
         if not filas:
             return [], tokens
         puntajes = {f["id"]: 1.0 - float(f["distancia"]) for f in filas}

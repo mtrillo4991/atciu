@@ -173,7 +173,7 @@ Un autor y dos agentes de IA con roles separados. **Claude Code** fue el agente 
 4. **Integración:** merge a `main`, CI con tests y gitleaks, despliegue automático y una fila en el [registro](../cowork/REGISTRO.md).
 5. **Uso real:** lo que aparece al usar la app publicada vuelve al paso 1.
 
-**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12) → corpus solo oficial, IA local y revisión de interfaz (7–9/12). **En números (al 17/12):** 162 commits progresivos con coautoría de la IA declarada, 69 entradas en el registro de co-work, 363 tests offline y 20 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
+**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12) → corpus solo oficial, IA local y revisión de interfaz (7–9/12). **En números (al 17/12):** 163 commits progresivos con coautoría de la IA declarada, 70 entradas en el registro de co-work, 364 tests offline y 20 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
 
 ### 6.2 Herramientas de IA utilizadas
 
@@ -259,7 +259,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 | Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
 |---|---|---|---|---|
-| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública con usuarios demo (verificada el 17/12), 162 commits progresivos, CI en verde. Salvedad: puede hibernar y tardar 1-3 min en despertar |
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública con usuarios demo (verificada el 17/12), 163 commits progresivos, CI en verde. Salvedad: puede hibernar y tardar 1-3 min en despertar |
 | Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas contrastados con el código, tabla de stack frente a alternativas y ADRs |
 | Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial. Límite: un solo participante |
 | Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |
@@ -269,7 +269,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 - **Producción:** <https://atciu-cygnus.streamlit.app> en Streamlit Community Cloud, desplegada automáticamente desde `main`. Verificada con los usuarios demo el 17/12/2026.
 - **Datos:** PostgreSQL 17 + pgvector en Supabase, con una tarea programada que evita que la base gratuita se pause durante la corrección.
-- **Calidad:** CI en GitHub Actions con 363 tests offline y gitleaks en cada push, más 20 tests de integración corridos contra la base real.
+- **Calidad:** CI en GitHub Actions con 364 tests offline y gitleaks en cada push, más 20 tests de integración corridos contra la base real.
 - **Acceso para la corrección:** tres usuarios demo por rol; las contraseñas están en la Hoja 1 del PDF entregado y en `ATCIU_Acceso_Corrector.txt`, ambos solo en el campus, y se cambian después de la nota.
 
 ### Conclusiones

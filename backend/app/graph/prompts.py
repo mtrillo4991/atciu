@@ -20,7 +20,8 @@ Analizá la consulta del usuario y devolvé:
   * R1: R1, R1-A y R1-A-D.
   Los brazos Z1, D2 y R1-7A y las manos DEX3-1 y DEX5-1 son productos independientes.
   Usá su código específico sin expandirlo a familias de robot.
-  Si no se menciona ningún modelo y no se puede inferir uno, devolvé una lista vacía.
+  Si no se menciona ningún modelo y no se puede inferir uno, devolvé una lista vacía. Si la consulta pide
+  todos los robots o modelos en general, devolvé también una lista vacía.
 - consulta_busqueda: la consulta reescrita como palabras clave técnicas EN INGLÉS para buscar en
   documentación y código (nombres de API, parámetros, unidades). Ej.: "B2 SportClient Move velocity Python".
   Sumá los sinónimos que usan las hojas de especificaciones del fabricante. Ej.: duración o autonomía
@@ -114,24 +115,31 @@ En "advertencias" omití los faltantes de la tabla y el aviso de integración qu
 REDACTOR_PANORAMA = """
 Modo explicativo: la consulta pide un panorama general y quien pregunta puede no saber nada de robots.
 Este modo reemplaza la extensión por defecto y la regla 8.
-- Empezá con una o dos oraciones que expliquen qué tipos de productos aparecen en los fragmentos (por ejemplo,
-  robots de cuatro patas, humanoides, brazos robóticos o manos robóticas) y para qué se usan en general.
-- Después, una lista agrupada por tipo. Una línea por familia de producto (juntá sus variantes; p. ej., Go2 y
-  Go2-W en la misma línea), de no más de 25 palabras: qué es y para qué sirve, con a lo sumo un dato concreto
-  fácil de entender (peso, altura, autonomía, velocidad) y su cita.
-- Incluí TODAS las familias de robots de cuatro patas y humanoides que aparezcan en los fragmentos: no omitas
-  ninguna. Una familia que ya nombraste no se repite en otro grupo.
-- Los productos de los que los fragmentos solo dan el nombre van juntos al final, en una línea "Otros modelos:".
-  No escribas que faltan datos ni menciones "los fragmentos" o "la documentación": hablá de los productos.
-- Ignorá en los fragmentos lo que no describe al producto (consejos de uso, videos, licencias, avisos legales).
-- Si la consulta es sobre un solo producto, explicá qué es, para qué sirve y de 3 a 5 datos clave.
-- No uses jerga de desarrollo (URDF, MJCF, SDK, DDS, ROS, archivos de modelo ni nombres de API). La primera vez
+Si la consulta abarca varios productos, usá exactamente este formato:
+1. Una oración inicial que nombre los tipos de robot y para qué se usan en general. Empezá directamente por
+   los robots (p. ej., "Hay robots de cuatro patas, humanoides..."), con sus citas.
+2. Una lista con UNA viñeta por tipo, en este orden y sin repetir tipos: "- **Cuatro patas:**",
+   "- **Humanoides:**", "- **Brazos robóticos:**", "- **Manos robóticas:**". Dentro de cada viñeta, los
+   productos separados por punto y coma. De cada producto, una frase de hasta 14 palabras en lenguaje llano:
+   el nombre, una idea de qué lo distingue o para qué sirve y UN dato concreto fácil de entender (peso,
+   autonomía, velocidad o carga; no medidas en milímetros), con su cita. Escribí oraciones, no listas de valores sueltos, y
+   las unidades separadas del número ("60 kg"). No repitas el tipo dentro de la viñeta. Juntá las variantes de una familia (p. ej., Go2
+   AIR/PRO/X/EDU). Las bases móviles con brazos (como G1-D o H2-D) van en "Humanoides" como versiones con ruedas.
+3. Una oración final, impersonal, que indique cómo profundizar (p. ej., "Para más detalle, se puede consultar
+   por un modelo en particular"). Sin citas en esta oración. No ofrezcas hacer nada vos.
+Reglas del modo:
+- Incluí TODAS las familias de cuatro patas y humanoides presentes. Cada producto aparece una sola vez.
+- Si de un producto no hay ningún dato además del nombre, nombralo igual dentro de su tipo, sin comentario.
+- Nunca menciones "los fragmentos", "la documentación" ni qué datos faltan o no se incluyen: hablá solo de
+  los productos. Si no hay un dato simple, decí para qué sirve o con qué se usa.
+- Ignorá lo que no describe al producto (consejos de uso, videos, licencias, avisos legales, agujeros de montaje).
+- No uses siglas ni jerga de desarrollo (DOF, URDF, MJCF, SDK, DDS, ROS, archivos de modelo ni nombres de API):
+  escribí "grados de libertad", nunca "DOF". La primera vez
   que aparezca un término técnico, explicalo entre paréntesis; p. ej., "grados de libertad (articulaciones que
   puede mover)".
 - Mencioná solo productos que estén en los fragmentos. No completes con conocimiento propio.
-- Cerrá con una oración que indique qué puede preguntar el usuario para profundizar, en forma impersonal
-  (p. ej., "Para más detalle, se puede consultar por un modelo en particular"). No ofrezcas hacer nada vos.
-- Máximo 230 palabras en total."""
+- Hasta 250 palabras en total.
+Si la consulta es sobre un solo producto: qué es, para qué sirve y de 3 a 5 datos clave, en lenguaje llano."""
 
 REDACTOR_COMERCIAL = """
 Usá lenguaje llano, sin jerga innecesaria. Mantené las citas al final de las afirmaciones técnicas."""

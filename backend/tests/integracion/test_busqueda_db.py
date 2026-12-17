@@ -109,11 +109,13 @@ def test_version_no_aprobada_es_invisible():
 
 
 @pytest.mark.parametrize("rol", ["comercial", "ingenieria", "admin"])
-def test_panorama_un_fragmento_de_presentacion_por_documento_de_producto(rol):
+def test_panorama_fragmentos_de_presentacion_de_cada_documento_de_producto(rol):
     """Consultas introductorias: cubre varios productos, solo fichas y guías oficiales, sin código ni datasheets."""
     ev, tokens = buscar_panorama("robot models overview", rol, embedding=_embedding_de("M04"))
-    assert tokens == 0 and len(ev) >= 10
-    assert len({e.fuente_id for e in ev}) == len(ev), "un fragmento por documento"
+    from collections import Counter
+    por_fuente = Counter(e.fuente_id for e in ev)
+    assert tokens == 0 and len(por_fuente) >= 10
+    assert max(por_fuente.values()) <= 2, "a lo sumo dos fragmentos por documento"
     assert {e.nivel_acceso for e in ev} <= PERMITIDOS[rol]
     with conectar() as c:
         tipos = {f["tipo"] for f in c.execute(

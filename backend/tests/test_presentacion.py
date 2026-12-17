@@ -71,3 +71,14 @@ def test_filas_chequeos_fuentes_sin_ids_de_cita_y_fabricante_traducido():
     fila = filas_chequeos([chequeo])[0]
     assert fila["Fuentes"] == "F11"
     assert "Fabricante: Patlite" in fila["Parámetros"]
+
+
+def test_agrupar_vinetas_une_encabezados_repetidos_y_respeta_el_resto():
+    from app.presentacion import agrupar_vinetas
+    texto = ("Hay robots. [c:1]\n- **Cuatro patas:** Go2: 15 kg. [c:1]\n- **Cuatro patas:** B2: 60 kg. [c:2];\n\n"
+             "- **cuatro patas:** A2: 42 kg. [c:3]\n- **Humanoides:** G1: 35 kg. [c:4]\n- Otra viñeta\nCierre.")
+    assert agrupar_vinetas(texto) == (
+        "Hay robots. [c:1]\n- **Cuatro patas:** Go2: 15 kg. [c:1]; B2: 60 kg. [c:2]; A2: 42 kg. [c:3]\n"
+        "- **Humanoides:** G1: 35 kg. [c:4]\n- Otra viñeta\nCierre.")
+    sin_cambios = "Texto.\n\n- **A:** uno\n- **B:** dos\n\nFin."
+    assert agrupar_vinetas(sin_cambios) == sin_cambios

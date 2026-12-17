@@ -31,7 +31,7 @@ from app.graph import prompts
 from app.graph.integracion import Extraccion, filtrar_extraccion, resolver_datos
 from app.observability.registro import log_evento
 from app.precios import costo_usd
-from app.presentacion import ETIQUETAS, traducir_codigos
+from app.presentacion import ETIQUETAS, agrupar_vinetas, traducir_codigos
 from app.rag.busqueda import K_PRODUCCION, Evidencia, buscar, buscar_panorama, texto_busqueda
 from app.rag.embeddings import MODELO_EMBEDDINGS
 from app.rules.compat_engine import evaluar, resultado_global
@@ -48,6 +48,7 @@ Codigo = Literal[
 CODIGOS_VARIANTE = list(get_args(Codigo))
 Intencion = Literal["comercial_tecnica", "tecnica", "desarrollo", "integracion", "precio", "fuera_de_alcance"]
 MAX_INTENTOS_REDACCION = 2
+MAX_VARIANTES_PANORAMA = 8  # hasta dos familias (p. ej. Go2 y B2); más que eso es un panorama general
 SENALES_PRECIO = re.compile(
     r"\b(?:precios?|cotizacion(?:es)?|cotizar|cuanto\s+(?:sale|cuesta)|stock|"
     r"entrega\s+inmediata|disponibilidad\s+para\s+entrega|price|quote)\b"
@@ -202,7 +203,9 @@ def recuperar(e: Estado) -> Estado:
     c = e["clasificacion"]
     texto = texto_busqueda(c["consulta_busqueda"], e["consulta"])
     if es_panorama(e):
-        evidencias, tokens = buscar_panorama(texto, e["usuario"]["rol"], variantes=c["variantes"] or None)
+        # Un panorama general no se filtra por variante: si el clasificador lista muchas, es que pidió "todos".
+        variantes = c["variantes"] if 0 < len(c["variantes"]) <= MAX_VARIANTES_PANORAMA else None
+        evidencias, tokens = buscar_panorama(texto, e["usuario"]["rol"], variantes=variantes)
     else:
         evidencias, tokens = buscar(texto, e["usuario"]["rol"], variantes=c["variantes"] or None, k=K_PRODUCCION)
     uso = [llm.Uso("recuperar", MODELO_EMBEDDINGS, tokens, 0, costo_usd(MODELO_EMBEDDINGS, tokens), 0)] if tokens else []
@@ -325,7 +328,8 @@ def redactar(e: Estado) -> Estado:
         advertencias.append(f"Respuesta parcial. Falta en la documentación aprobada: {faltante.rstrip('.')}.")
     if integracion:
         advertencias.append(prompts.AVISO_INTEGRACION)
-    return {"respuesta": salida.respuesta, "advertencias": advertencias,
+    respuesta = agrupar_vinetas(salida.respuesta) if es_panorama(e) else salida.respuesta
+    return {"respuesta": respuesta, "advertencias": advertencias,
             "advertencias_llm": salida.advertencias, "uso": registrar_uso(e, [uso]),
             "intentos_redaccion": e.get("intentos_redaccion", 0) + 1, "pasos": _paso("redactar", t0)}
 
