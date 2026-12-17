@@ -7,7 +7,7 @@
 | Campo de la ficha técnica | Especificación |
 |---|---|
 | Nombre del proyecto | ATCIU — Asistente técnico-comercial y de integración Unitree |
-| Participante y roles | **Martín Trillo** (trabajo individual): Negocio, Lógica, Datos, UX y Cómputo (despliegue e IA), en co-work con Claude Code (agente principal) y Codex (secundario) |
+| Participante y roles | **Martín Trillo** (trabajo individual): Negocio, Lógica, Datos, UX y Cómputo (despliegue e IA), en co-work con Claude Code y Codex |
 | Área / dominio de aplicación | Soporte técnico-comercial e integración de hardware robótico |
 | Organización destinataria | Área de Robótica de Cygnus Electronics (distribuidor de Unitree en Argentina); caso académico con documentación pública oficial |
 
@@ -15,10 +15,10 @@
 
 | Recurso | URL / enlace directo | Criterio de auditoría docente |
 |---|---|---|
-| Repositorio de código (GitHub) | <https://github.com/mtrillo4991/atciu> · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Código, commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
+| Repositorio de código (GitHub) | <https://github.com/mtrillo4991/atciu> · [historial de commits](https://github.com/mtrillo4991/atciu/commits/main) | Commits progresivos y [registro de co-work](../cowork/REGISTRO.md) |
 | Aplicación en vivo (Producción) | <https://atciu-cygnus.streamlit.app> | <!-- credenciales -->Usuarios `comercial_demo`, `ingenieria_demo` y `admin_demo`; **contraseñas en el archivo de acceso adjunto (no se publican en el repo)**<!-- /credenciales -->. [Consultas sugeridas](../../README.md#para-el-corrector) |
 | Video demo (opcional) | — | No se adjunta: la app está en línea |
-| Consola / Logs / Dashboards | Panel **"Uso y costos"** dentro de la app (usuario `admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia; trazas con HTTP 200, ms y tokens |
+| Consola / Logs / Dashboards | Panel **"Uso y costos"** de la app (`admin_demo`) · [logs de producción](../evidencia/logs/) · [CI en GitHub Actions](https://github.com/mtrillo4991/atciu/actions) | Consumo, costo y latencia; trazas con HTTP 200, ms y tokens |
 
 ### Resumen ejecutivo (Abstract)
 
@@ -173,7 +173,7 @@ Un autor y dos agentes de IA con roles separados. **Claude Code** fue el agente 
 4. **Integración:** merge a `main`, CI con tests y gitleaks, despliegue automático y una fila en el [registro](../cowork/REGISTRO.md).
 5. **Uso real:** lo que aparece al usar la app publicada vuelve al paso 1.
 
-**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12) → corpus solo oficial, IA local y revisión de interfaz (7–9/12). **En números (al 17/12):** 164 commits progresivos con coautoría de la IA declarada, 71 entradas en el registro de co-work, 364 tests offline y 20 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
+**Cronología:** análisis y plan (29/11) → diseño, fuentes y esquema (1/12) → construcción, auditoría y despliegue (2/12) → primer uso real y OWASP (3/12) → prórroga y plan de mejoras (4/12) → 9 ramas de Codex en paralelo (6/12) → corpus solo oficial, IA local y revisión de interfaz (7–9/12). **En números (al 17/12):** 165 commits progresivos con coautoría de la IA declarada, 72 entradas en el registro de co-work, 364 tests offline y 20 de integración. Versión ampliada: [proceso de co-work](../cowork/PROCESO_COWORK.md).
 
 ### 6.2 Herramientas de IA utilizadas
 
@@ -259,7 +259,7 @@ Captura de Ollama respondiendo una consulta ligada al modelo de datos (entregabl
 
 | Criterio evaluado | Peso | Mínimo para aprobar | Dónde se evidencia | Autoevaluación |
 |---|---|---|---|---|
-| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública con usuarios demo (verificada el 17/12), 164 commits progresivos, CI en verde. Salvedad: puede hibernar y tardar 1-3 min en despertar |
+| App funcionando y enlaces verificables | 30 % | Sitio activo en vivo y repositorio con commits progresivos reales | [Tabla de acceso](#tabla-de-acceso-directo) · [historial](https://github.com/mtrillo4991/atciu/commits/main) | Cumplido: app pública con usuarios demo (verificada el 17/12), 165 commits progresivos, CI en verde. Salvedad: puede hibernar y tardar 1-3 min en despertar |
 | Arquitectura y stack técnico justificado | 20 % | Diagramas completos y tabla justificando cada componente frente a alternativas | [Sección 1](#1-arquitectura-técnica-definitiva-y-modelo-uml) · [Sección 2](#2-stack-tecnológico-justificado) | Cumplido: 6 diagramas contrastados con el código, tabla de stack frente a alternativas y ADRs |
 | Evaluación UX/UI (Nielsen + usuarios) | 20 % | 5 heurísticas contrastadas con evidencia y prueba con usuario real | [Sección 4](#4-evaluación-uxui-y-heurísticas-de-nielsen) | Cumplido: 6 heurísticas contrastadas con una prueba con usuario real del perfil destinatario (6 tareas, cuestionario y capturas). Resultado honesto: 3 se cumplen, 2 son parciales y H2 no se cumple para el rol Comercial. Límite: un solo participante |
 | Reflexión crítica IA local (SLMs) | 20 % | 4 preguntas respondidas con criterio técnico sólido | [Sección 7](#7-parte-2-ia-local-en-el-proyecto-llms--slms) | Cumplido, con mediciones propias: clasificador local 37/40 y embeddings locales 29/30. Límite: medido en CPU, sin GPU; VRAM y cuantización se analizan sin medición directa |

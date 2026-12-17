@@ -218,8 +218,9 @@ def leer_credenciales(env: Path) -> list[tuple[str, str, str]]:
 
 def con_credenciales(texto: str, credenciales: list[tuple[str, str, str]]) -> str:
     # nowrap: una clave con guiones no debe partirse entre líneas (se copiaría con un salto).
-    linea = " · ".join(
-        f'<span style="white-space:nowrap"><code>{u}</code> / <code>{c}</code></span>' for u, _, c in credenciales)
+    linea = "**Usuario / contraseña:** " + " · ".join(
+        f'<span style="white-space:nowrap"><code>{u}</code> / <code>{c}</code></span>'
+        for u, _, c in credenciales)
     texto, n = re.subn(r"<!-- credenciales -->.*?<!-- /credenciales -->", lambda _: linea, texto, flags=re.S)
     if n != 1:
         sys.exit(f"Se esperaba un bloque <!-- credenciales --> en {ORIGEN.name} y hay {n}")
