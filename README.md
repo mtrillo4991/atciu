@@ -46,6 +46,7 @@ docs/             Plan, arquitectura, ADR, evidencia, UX, seguridad e IA local
 
 | Consulta | Resultado esperado |
 |---|---|
+| ¿Qué robots hay? ¿Me das un resumen de cada uno? | Panorama en lenguaje llano: robots de cuatro patas, humanoides, brazos y manos, con un dato por familia y sus citas. |
 | ¿Cuál es la autonomía y la capacidad de la batería del Unitree G1? | Aproximadamente 2 horas y 9.000 mAh, con citas que podés abrir en **Fuentes citadas**. |
 | ¿Cuánto cuesta el Go2 X? | Respuesta fija que indica que los precios quedan fuera del alcance y deriva al responsable comercial. |
 

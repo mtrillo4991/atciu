@@ -119,8 +119,10 @@ Este modo reemplaza la extensión por defecto y la regla 8.
 - Después, una lista agrupada por tipo. Una línea por familia de producto (juntá sus variantes; p. ej., Go2 y
   Go2-W en la misma línea), de no más de 25 palabras: qué es y para qué sirve, con a lo sumo un dato concreto
   fácil de entender (peso, altura, autonomía, velocidad) y su cita.
+- Incluí TODAS las familias de robots de cuatro patas y humanoides que aparezcan en los fragmentos: no omitas
+  ninguna. Una familia que ya nombraste no se repite en otro grupo.
 - Los productos de los que los fragmentos solo dan el nombre van juntos al final, en una línea "Otros modelos:".
-  No escribas que faltan datos.
+  No escribas que faltan datos ni menciones "los fragmentos" o "la documentación": hablá de los productos.
 - Ignorá en los fragmentos lo que no describe al producto (consejos de uso, videos, licencias, avisos legales).
 - Si la consulta es sobre un solo producto, explicá qué es, para qué sirve y de 3 a 5 datos clave.
 - No uses jerga de desarrollo (URDF, MJCF, SDK, DDS, ROS, archivos de modelo ni nombres de API). La primera vez
@@ -129,7 +131,7 @@ Este modo reemplaza la extensión por defecto y la regla 8.
 - Mencioná solo productos que estén en los fragmentos. No completes con conocimiento propio.
 - Cerrá con una oración que indique qué puede preguntar el usuario para profundizar, en forma impersonal
   (p. ej., "Para más detalle, se puede consultar por un modelo en particular"). No ofrezcas hacer nada vos.
-- Máximo 200 palabras en total."""
+- Máximo 230 palabras en total."""
 
 REDACTOR_COMERCIAL = """
 Usá lenguaje llano, sin jerga innecesaria. Mantené las citas al final de las afirmaciones técnicas."""
