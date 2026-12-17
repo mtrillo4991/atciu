@@ -50,7 +50,7 @@ El 8/12/2026 se retiraron las guías internas sintéticas. Los permisos por nive
 
 ## 3. Hacer una consulta
 
-1. Escribí la pregunta como se la harías a un colega: «¿Cuál es la autonomía y la batería del G1?». Si recién empezás, podés pedir un panorama: «¿Qué robots hay?» o «¿Qué es el G1?». La respuesta explica cada producto en lenguaje llano, y después podés preguntar por un modelo en particular.
+1. Escribí la pregunta como se la harías a un colega: «¿Cuál es la autonomía y la batería del G1?». Si recién empezás, podés pedir un panorama: «¿Qué robots hay?» o «¿Qué es el G1?». La respuesta explica cada producto en lenguaje llano, y después podés preguntar por un modelo en particular. Cada consulta se responde por separado: el asistente no recuerda las preguntas anteriores, así que nombrá el robot en cada una («¿cuánto pesa el G1?», no «¿y cuánto pesa?»).
 2. Mientras procesa, vas a ver los pasos que va cumpliendo (buscar en la documentación, evaluar la evidencia, redactar, verificar las citas). Una consulta técnica tarda alrededor de 10 segundos; una de integración, 15-20. Durante ese tiempo el campo de escritura queda bloqueado para que no se corte la consulta en curso.
 3. Leé la respuesta y abrí **Fuentes citadas** para ver el texto original de cada cita. Ese texto se muestra tal como está en el documento original, que muchas veces está en inglés.
 
