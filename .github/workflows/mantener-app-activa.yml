@@ -1,0 +1,34 @@
+name: Mantener activa la app (Streamlit Community Cloud)
+
+# Streamlit Community Cloud hiberna la app tras un período sin visitas, y una petición HTTP
+# simple no la despierta: hace falta un navegador. Esta tarea abre la pantalla de ingreso
+# cada 6 horas para que la app esté activa durante la corrección.
+# No inicia sesión, no hace consultas y no usa secretos: no consume cuota ni presupuesto.
+# Quitar esta tarea después de la nota.
+
+on:
+  schedule:
+    - cron: "43 */6 * * *"     # cada 6 horas, minuto 43 (UTC)
+  workflow_dispatch: {}        # botón "Run workflow" para probarla a mano
+  push:                        # se prueba sola cuando cambia la tarea o su script
+    branches: [main]
+    paths: [".github/workflows/mantener-app-activa.yml", "scripts/despertar_app.js"]
+
+permissions:
+  contents: read
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar Playwright y Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Abrir la pantalla de ingreso
+        run: node scripts/despertar_app.js
