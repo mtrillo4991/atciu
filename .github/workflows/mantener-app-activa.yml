@@ -2,13 +2,13 @@ name: Mantener activa la app (Streamlit Community Cloud)
 
 # Streamlit Community Cloud hiberna la app tras un período sin visitas, y una petición HTTP
 # simple no la despierta: hace falta un navegador. Esta tarea abre la pantalla de ingreso
-# cada 6 horas para que la app esté activa durante la corrección.
+# cada 2 horas para que la app esté activa durante la corrección.
 # No inicia sesión, no hace consultas y no usa secretos: no consume cuota ni presupuesto.
 # Quitar esta tarea después de la nota.
 
 on:
   schedule:
-    - cron: "43 */6 * * *"     # cada 6 horas, minuto 43 (UTC)
+    - cron: "43 */2 * * *"     # cada 2 horas, minuto 43 (UTC); GitHub puede atrasarla varias horas
   workflow_dispatch: {}        # botón "Run workflow" para probarla a mano
   push:                        # se prueba sola cuando cambia la tarea o su script
     branches: [main]
